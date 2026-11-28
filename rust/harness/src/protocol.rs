@@ -184,8 +184,9 @@ pub fn permission_denied(reason: &str) -> Value {
 /// The arguments a Claude Code child is started with, after the program itself.
 ///
 /// The child talks stream-json both ways, asks every permission over its pipes, serves the
-/// harness's MCP server in process, and may use only `send_message` without asking.
-pub fn claude_args(model: Option<&str>) -> Vec<String> {
+/// harness's MCP server in process, and may use only `send_message` without asking. A role's
+/// `tools` become the child's built-in tool set (`--tools`); none named leaves Claude Code's own.
+pub fn claude_args(model: Option<&str>, tools: &[String]) -> Vec<String> {
     let mcp = Value::object(vec![(
         "mcpServers",
         Value::object(vec![(
@@ -216,10 +217,29 @@ pub fn claude_args(model: Option<&str>) -> Vec<String> {
     args.push(format!("mcp__{MCP_SERVER}__{SEND_TOOL}"));
     args.push("--disallowedTools".to_string());
     args.push(WITHHELD_TOOLS.to_string());
+    let built_in = built_in_tools(tools);
+    if !built_in.is_empty() {
+        args.push("--tools".to_string());
+        args.push(built_in.join(","));
+    }
     if let Some(model) = model.filter(|name| !name.is_empty()) {
         args.push(format!("--model={model}"));
     }
     args
+}
+
+/// The built-in tools a role's `tools` line names, once each: `Agent(Explore)` is `Agent` (the
+/// subagent type is not limited until tools are governed), and an `mcp__` tool is dropped, since
+/// the child serves only the harness's own MCP server.
+pub fn built_in_tools(tools: &[String]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for tool in tools {
+        let name = tool.split('(').next().unwrap_or_default().trim();
+        if !name.is_empty() && !name.starts_with("mcp__") && !names.iter().any(|n| n == name) {
+            names.push(name.to_string());
+        }
+    }
+    names
 }
 
 #[cfg(test)]
@@ -337,7 +357,7 @@ mod tests {
 
     #[test]
     fn starts_a_child_on_the_pipes_with_mail_through_hecks() {
-        let args = claude_args(Some("haiku"));
+        let args = claude_args(Some("haiku"), &[]);
         assert!(args
             .windows(2)
             .any(|pair| pair == ["--permission-prompt-tool", "stdio"]));
@@ -349,8 +369,31 @@ mod tests {
 
     #[test]
     fn passes_no_model_when_none_is_named() {
-        assert!(!claude_args(None)
+        assert!(!claude_args(None, &[])
             .iter()
             .any(|arg| arg.starts_with("--model")));
+    }
+
+    #[test]
+    fn gives_the_child_the_role_s_built_in_tools_once_each() {
+        let tools: Vec<String> = [
+            "Read",
+            "Agent(Explore)",
+            "Agent(Plan)",
+            "mcp__hecks",
+            "Bash",
+        ]
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+        let args = claude_args(None, &tools);
+        assert!(args
+            .windows(2)
+            .any(|pair| pair == ["--tools", "Read,Agent,Bash"]));
+    }
+
+    #[test]
+    fn names_no_tools_flag_when_the_role_names_none() {
+        assert!(!claude_args(None, &[]).iter().any(|arg| arg == "--tools"));
     }
 }

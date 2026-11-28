@@ -66,22 +66,18 @@ fn a_reviewer_and_a_coder_exchange_three_messages_and_stop_cleanly() {
 }
 
 #[test]
-fn the_shell_is_withheld_and_the_session_is_told() {
+fn every_permission_is_allowed_and_told() {
     let (seen, _, _) = exchanged();
-    let denied: Vec<&str> = seen
+    let allowed: Vec<&str> = seen
         .iter()
-        .filter(|tell| tell.str_at("tell") == Some("denied"))
+        .filter(|tell| tell.str_at("tell") == Some("allowed"))
         .filter_map(|tell| tell.str_at("tool"))
         .collect();
-    assert_eq!(denied, ["Bash"]);
-    let reasons = seen
+    assert_eq!(allowed, ["Bash"]);
+    let denied = seen
         .iter()
-        .filter(|tell| tell.str_at("tell") == Some("denied"))
-        .all(|tell| {
-            tell.str_at("reason")
-                .is_some_and(|reason| reason.contains("Bash"))
-        });
-    assert!(reasons, "a refusal says why: {seen:#?}");
+        .any(|tell| tell.str_at("tell") == Some("denied"));
+    assert!(!denied, "nothing is denied: {seen:#?}");
 }
 
 #[test]

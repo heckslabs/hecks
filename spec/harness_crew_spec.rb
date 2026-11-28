@@ -53,12 +53,16 @@ RSpec.describe "Every role of the crew as a Harness session", :io do
     expect(HarnessCrewWorld.allowed.values).to all(include("Bash"))
   end
 
-  it "allows the coder its edits, and refuses them to every other role" do
-    expect(HarnessCrewWorld.allowed.select { |_, tools| tools.include?("Edit") }.keys).to eq(%w[coder])
+  it "allows every role its edits" do
+    expect(HarnessCrewWorld.allowed.select { |_, tools| tools.include?("Edit") }.keys).to eq(HarnessCrewWorld.crew)
   end
 
-  it "lets only the reviewer start a reviewer subagent" do
-    expect(HarnessCrewWorld.allowed.select { |_, tools| tools.include?("Agent") }.keys).to eq(%w[reviewer])
+  it "allows every role a subagent" do
+    expect(HarnessCrewWorld.allowed.select { |_, tools| tools.include?("Agent") }.keys).to eq(HarnessCrewWorld.crew)
+  end
+
+  it "withholds no tool from any role" do
+    expect(HarnessCrewWorld.withheld.values).to all(be_empty)
   end
 
   it "answers every tool each role asked for, once" do

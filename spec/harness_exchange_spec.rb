@@ -73,8 +73,8 @@ RSpec.describe "Harness sessions exchanging messages", :io do
     expect(told("reviewer-1", "coder").drop_while { |kind| kind != "queued" }.take(3)).to eq(%w[queued turn_ended delivered])
   end
 
-  it "withholds the shell from the reviewer and records it" do
-    expect(values("ToolWithheld", :tool)).to eq(["Bash"])
+  it "allows the shell to the reviewer and records it" do
+    expect(values("ToolAllowed", :tool)).to eq(["Bash"])
   end
 
   it "records the Claude session each child reported" do
