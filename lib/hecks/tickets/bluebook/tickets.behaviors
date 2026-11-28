@@ -770,6 +770,34 @@ Hecks.behaviors "Tickets" do
     expect refused: "a released work item carries a wrap-up: what was done, left and watched"
   end
 
+  test "ReportDone stamps when the session reported done" do
+    tests "ReportDone", on: "Work"
+    setup  "Tickets::Work.Plan", work: { value: "rd1" }, title: { value: "Reported" }
+    setup  "Tickets::Work.Start", work: { value: "rd1" },
+           claimed_by: { value: "session-1" }, claimed_at: { value: "2026-11-01T00:00:00Z" }
+    input  work: { value: "rd1" }, now: { value: 1_800_000_000 }
+    expect reported_done_at: { value: 1_800_000_000 }, emits: ["DoneReported"]
+  end
+
+  test "ReleaseUnlanded returns a reported-done started item to planned with its wrap-up" do
+    tests "ReleaseUnlanded", on: "Work"
+    setup  "Tickets::Work.Plan", work: { value: "ru1" }, title: { value: "Unlanded" }
+    setup  "Tickets::Work.Start", work: { value: "ru1" },
+           claimed_by: { value: "session-1" }, claimed_at: { value: "2026-11-01T00:00:00Z" }
+    setup  "Tickets::Work.ReportDone", work: { value: "ru1" }, now: { value: 1_800_000_000 }
+    input  work: { value: "ru1" }, wrap_up: { value: "done reported, branch not on main" }
+    expect status: "planned", wrap_up: { value: "done reported, branch not on main" }, emits: ["WorkReleasedUnlanded"]
+  end
+
+  test "ReleaseUnlanded refuses an item whose session never reported done" do
+    tests "ReleaseUnlanded", on: "Work"
+    setup  "Tickets::Work.Plan", work: { value: "ru2" }, title: { value: "Hand" }
+    setup  "Tickets::Work.Start", work: { value: "ru2" },
+           claimed_by: { value: "session-1" }, claimed_at: { value: "2026-11-01T00:00:00Z" }
+    input  work: { value: "ru2" }, wrap_up: { value: "left" }
+    expect refused: "only an item whose session reported done is released unlanded"
+  end
+
   test "Size refuses a done work item" do
     tests "Size", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "sz4" }, title: { value: "Over" }
