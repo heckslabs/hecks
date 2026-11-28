@@ -20,13 +20,11 @@ RSpec.describe "a first session's done on a work item" do
 
   def row(key) = run_cli("work.undone").find { |work| work["work"] == key }
 
-  def shown(key) = run_cli("work.show", "work=#{key}")
-
   it "stamps when the session reported done" do
     started("done/stamp")
-    cli_text("work.report_done!", "to=done/stamp")
+    reported = run_cli("work.report_done!", "to=done/stamp")
 
-    expect(shown("done/stamp")["reported_done_at"].to_i).to be_positive
+    expect(reported.dig("state", "reported_done_at")).to be_positive
   end
 
   it "returns a reported-done item with no landing on main to the plan with its wrap-up" do
@@ -47,11 +45,11 @@ RSpec.describe "a first session's done on a work item" do
 
   it "stamps when the item closed, after the stamp of the report" do
     started("done/closed")
-    cli_text("work.report_done!", "to=done/closed")
-    cli_text("work.finish!", "to=done/closed", "no_change.value=answer only")
+    reported = run_cli("work.report_done!", "to=done/closed")
+    closed = run_cli("work.close!", "to=done/closed", "no_change.value=answer only")
 
-    stamps = shown("done/closed").values_at("reported_done_at", "closed_at").map(&:to_i)
+    stamps = [reported, closed].map { |result| result.dig("state", "reported_done_at") }
     expect(stamps.first).to be_positive
-    expect(stamps.last).to be >= stamps.first
+    expect(closed.dig("state", "closed_at")).to be >= stamps.first
   end
 end
