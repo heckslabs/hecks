@@ -33,7 +33,7 @@ RSpec.describe "a first session's done on a work item" do
     cli_text("work.finish!", "to=done/unlanded")
 
     expect(row("done/unlanded").values_at("status", "wrap_up").map(&:to_s))
-      .to match([ "planned", a_string_matching(/not on main/) ])
+      .to match(["planned", a_string_matching(/not on main/)])
   end
 
   it "leaves a started item alone when its finish is refused and no session reported done" do
