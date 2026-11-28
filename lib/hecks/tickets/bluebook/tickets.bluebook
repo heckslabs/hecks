@@ -2068,23 +2068,9 @@ Hecks.bluebook "Tickets" do
     trigger Work::KeepOpen, with: { refusal: :refusal }
   end
 
-  # A coder's run that ended done reports it, then asks to finish: the landing check closes the item
-  # or keeps it open, and a kept-open item whose session reported done goes back to the plan with
-  # what is left, so nothing waits between sessions for a landing no one is making.
-  policy "ReportDoneWhenCoderRunDone" do
-    on      "AgentRun.RunFinished"
-    acts_as "System"
-    where   { condition.value == "done" }
-    trigger Work::ReportDone, with: { work: :run }
-  end
-
-  policy "FinishWorkWhenCoderRunDone" do
-    on      "AgentRun.RunFinished"
-    acts_as "System"
-    where   { condition.value == "done" }
-    trigger Work::Finish, with: { work: :run }
-  end
-
+  # A finish that found no landing on main, after a session reported done (`ReportDone`), sends the
+  # item back to the plan with what is left, so nothing waits between sessions for a landing no one
+  # is making. An item no session reported done refuses it, and stays as it was.
   policy "ReleaseWorkWhenDoneLandedNothing" do
     on      "Work.NoLandingOnMain"
     acts_as "System"
