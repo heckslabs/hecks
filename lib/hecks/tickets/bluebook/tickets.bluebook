@@ -878,6 +878,10 @@ Hecks.bluebook "Tickets" do
     # What the coder who released the item did, left and watched: the next session reads it. A
     # release sets it, a finish clears it, and a start leaves it.
     attribute :wrap_up, WorkText, optional: true
+    # When the session reported done, and when the item was done, in seconds since the epoch (0
+    # until it happens): the landing latency is the second less the first.
+    attribute :reported_done_at, StampedAt, optional: true
+    attribute :closed_at, StampedAt, optional: true
     # Why the item is held: its area names nothing. Empty when it is not held. A held item stays
     # planned and in the undone list, but no session starts it until its area names something.
     attribute :held_reason, WorkText, optional: true
@@ -952,6 +956,13 @@ Hecks.bluebook "Tickets" do
 
     # When the claim was taken, as the caller reads the clock: an ISO 8601 instant. Empty while the
     # work item is unclaimed.
+    # A moment in seconds since the epoch, 0 until it happens: a number, since a rule compares only numbers.
+    value_object "StampedAt" do
+      attribute :value, Integer, default: 0
+
+      invariant("a stamp is not before the epoch") { !value.negative? }
+    end
+
     value_object "ClaimedAt" do
       attribute :value, String, default: ""
     end
@@ -1040,6 +1051,7 @@ Hecks.bluebook "Tickets" do
       transition "Enlist"  => "batched", from: "planned"
       transition "Return"  => "planned", from: "batched"
       transition "Release" => "planned", from: "started"
+      transition "ReleaseUnlanded" => "planned", from: "started"
       transition "Yield"   => "planned", from: "started"
       transition "Refuse"  => "planned", from: "started"
       transition "Close"  => "done",    from: %w[planned started batched]
@@ -1472,6 +1484,43 @@ Hecks.bluebook "Tickets" do
       emits "WorkReleased"
     end
 
+    # A session reported done: the stamp the landing latency counts from. It changes nothing else, so
+    # a finish asked after it decides whether the item is done.
+    command "ReportDone" do
+      role "System"
+      goal "Record when a work item's session reported it done"
+
+      reference_to Work
+      attribute :now, StampedAt
+      needs :now
+
+      sets :reported_done_at, to: :now
+
+      emits "DoneReported"
+    end
+
+    # A finish that found no landing on main, after the session reported done: the item goes back to
+    # the plan with the wrap-up, as `Release` does, so a done that landed nothing waits for no one.
+    command "ReleaseUnlanded" do
+      role "System"
+      goal "Return a work item whose session reported done with nothing on main to planned, with its wrap-up"
+
+      reference_to Work
+      attribute :wrap_up, WorkText, sets: true
+
+      given("only an item whose session reported done is released unlanded") { reported_done_at != nil && reported_done_at.value > 0 }
+      given("a released work item carries a wrap-up: what was done, left and watched") { !wrap_up.value.to_s.empty? }
+
+      sets :claimed_by, to: ""
+      sets :claimed_at, to: ""
+      sets :area, to: []
+      sets :budget_minutes, to: 0
+      sets :refusal, to: ""
+      sets :reported_done_at, to: 0
+
+      emits "WorkReleasedUnlanded"
+    end
+
     # Asks for a work item to be done. It changes nothing itself: a `no_change` reason (a verify, an
     # answer) closes it at once, and without one the WorkLandings port looks for a landing of its
     # branch on main, which closes it or refuses by name.
@@ -1509,6 +1558,8 @@ Hecks.bluebook "Tickets" do
       reference_to Work
       attribute :landing,   WorkText, optional: true, sets: true, default: { value: "" }
       attribute :no_change, WorkText, optional: true, sets: true, default: { value: "" }
+      attribute :now, StampedAt
+      needs :now
 
       given("a work item is done only with a landing on main or a no-change reason") { !landing.value.to_s.empty? || !no_change.value.to_s.empty? }
 
@@ -1518,6 +1569,7 @@ Hecks.bluebook "Tickets" do
       sets :yield_count, to: 0
       sets :refusal, to: ""
       sets :wrap_up, to: ""
+      sets :closed_at, to: :now
 
       emits "WorkFinished"
     end
@@ -2014,6 +2066,15 @@ Hecks.bluebook "Tickets" do
     on      "Work.NoLandingOnMain"
     acts_as "System"
     trigger Work::KeepOpen, with: { refusal: :refusal }
+  end
+
+  # A finish that found no landing on main, after a session reported done (`ReportDone`), sends the
+  # item back to the plan with what is left, so nothing waits between sessions for a landing no one
+  # is making. An item no session reported done refuses it, and stays as it was.
+  policy "ReleaseWorkWhenDoneLandedNothing" do
+    on      "Work.NoLandingOnMain"
+    acts_as "System"
+    trigger Work::ReleaseUnlanded, with: { work: :work, wrap_up: "the session reported done but its work is not on main: read its branch and report, then land or finish it" }
   end
 
   policy "CloseWorkWhenLandingOnMain" do
