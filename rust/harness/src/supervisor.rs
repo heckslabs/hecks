@@ -24,13 +24,15 @@
 //! A session reopened in a standing seat is told its brief and then the `handover` its seat's last
 //! session left ([`brief::opening`]), so the new child takes up where the last one stopped.
 //!
-//! A session opened for a role holds the tools its role names (the `open` op's `tools`), beside
-//! `send_message`: the supervisor allows a use of one of them, and refuses every other tool
-//! ([`role::permits`]). Each answer is told, `allowed` or `denied`, so the ledger records it.
+//! A session opened for a role runs with the built-in tools its role names (the `open` op's
+//! `tools`, passed to the child as `--tools`), beside `send_message`. The supervisor allows every
+//! permission request and tells it as `allowed`, with the tool and session, so a governed slice
+//! can later decide from the same events. The subagent type an `Agent(<type>)` names is not
+//! limited until then, and a role's `mcp__` tools are not served.
 //!
 //! Ops: `open` (session, program, args, model, cwd, brief, handover, tools), `deliver` (session,
 //! message, from, text, about, urgent), `stop` (session) and `quit`. Tells: `ready`, `opened`,
-//! `started`, `sent`, `allowed`, `denied`, `turn_ended`, `queued`, `interrupted`, `delivered`,
+//! `started`, `sent`, `allowed`, `turn_ended`, `queued`, `interrupted`, `delivered`,
 //! `noticed`, `stopped`, `refused`, `fault`, `tick` and `quit`.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -46,7 +48,6 @@ use crate::brief;
 use crate::json::{self, Value};
 use crate::mcp;
 use crate::protocol::{self, Heard, Request, MCP_SERVER};
-use crate::role;
 
 /// How long a stopped child has to exit on its own before it is killed.
 pub const STOP_GRACE: Duration = Duration::from_secs(5);
@@ -92,7 +93,6 @@ struct Delivery {
 /// One session: its child, its stdin, whether a turn is running and whether it is being cut short.
 struct Session {
     child: Child,
-    tools: Vec<String>,
     role: Option<String>,
     stdin: Option<ChildStdin>,
     busy: bool,
@@ -210,8 +210,16 @@ impl<W: Write> Supervisor<W> {
         let Some(program) = op.str_at("program").filter(|name| !name.is_empty()) else {
             return self.refuse(session, "open names no program");
         };
+        let tools: Vec<String> = op
+            .get("tools")
+            .and_then(Value::as_array)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(Value::as_str)
+            .map(ToString::to_string)
+            .collect();
         let args: Vec<String> = op.get("args").and_then(Value::as_array).map_or_else(
-            || protocol::claude_args(op.str_at("model")),
+            || protocol::claude_args(op.str_at("model"), &tools),
             |args| {
                 args.iter()
                     .filter_map(Value::as_str)
@@ -249,14 +257,6 @@ impl<W: Write> Supervisor<W> {
             });
         }
         let pid = f64::from(child.id());
-        let tools: Vec<String> = op
-            .get("tools")
-            .and_then(Value::as_array)
-            .unwrap_or_default()
-            .iter()
-            .filter_map(Value::as_str)
-            .map(ToString::to_string)
-            .collect();
         let role = op
             .get("role")
             .and_then(Value::as_str)
@@ -265,7 +265,6 @@ impl<W: Write> Supervisor<W> {
             session.to_string(),
             Session {
                 child,
-                tools,
                 role,
                 stdin,
                 busy: false,
@@ -522,15 +521,11 @@ impl<W: Write> Supervisor<W> {
     fn asked(&mut self, session: &str, request_id: &str, request: Request) -> Result<(), String> {
         match request {
             Request::Permission { tool, input } => {
-                let open = self.sessions.get(session);
-                let role = open.and_then(|open| open.role.clone());
-                let reason = withheld(&tool, role.as_deref());
-                let held = open.is_some_and(|open| role::permits(&open.tools, &tool, &input));
-                let (answer, kind) = if held {
-                    (protocol::permission_allowed(input), "allowed")
-                } else {
-                    (protocol::permission_denied(&reason), "denied")
-                };
+                let role = self
+                    .sessions
+                    .get(session)
+                    .and_then(|open| open.role.clone());
+                let answer = protocol::permission_allowed(input);
                 self.write(session, &protocol::control_success(request_id, answer))?;
                 let mut fields = vec![
                     ("session", Value::text(session)),
@@ -539,10 +534,7 @@ impl<W: Write> Supervisor<W> {
                 if let Some(role) = role {
                     fields.push(("role", Value::text(role)));
                 }
-                if kind == "denied" {
-                    fields.push(("reason", Value::text(reason)));
-                }
-                self.tell(kind, fields)
+                self.tell("allowed", fields)
             }
             Request::Mcp { server, message } if server == MCP_SERVER => {
                 let handled = mcp::handle(&message);
@@ -683,13 +675,4 @@ impl<W: Write> Supervisor<W> {
 /// The MCP reply as the child reads it: wrapped in `mcp_response`.
 fn control_success(request_id: &str, reply: Value) -> String {
     protocol::control_success(request_id, Value::object(vec![("mcp_response", reply)]))
-}
-
-/// Why `tool` is refused, in the words the model is told: the role's name when the session has one.
-fn withheld(tool: &str, role: Option<&str>) -> String {
-    let whose = role.map_or_else(
-        || "in this session".to_string(),
-        |role| format!("from {role}"),
-    );
-    format!("{tool} is withheld {whose}: it holds send_message and the tools its role names.")
 }
