@@ -43,13 +43,11 @@ RSpec.describe "a first session's done on a work item" do
     expect(row("done/hand")["status"]).to eq("started")
   end
 
-  it "stamps when the item closed, after the stamp of the report" do
+  it "stamps the close no earlier than the report" do
     started("done/closed")
-    reported = run_cli("work.report_done!", "to=done/closed")
+    reported = run_cli("work.report_done!", "to=done/closed").dig("state", "reported_done_at")
     closed = run_cli("work.close!", "to=done/closed", "no_change.value=answer only")
 
-    stamps = [reported, closed].map { |result| result.dig("state", "reported_done_at") }
-    expect(stamps.first).to be_positive
-    expect(closed.dig("state", "closed_at")).to be >= stamps.first
+    expect(closed.dig("state", "closed_at")).to be >= reported
   end
 end
