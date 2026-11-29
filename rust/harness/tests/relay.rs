@@ -53,6 +53,27 @@ fn relayed() -> Vec<Value> {
     seen
 }
 
+fn relayed_to_a_capital() -> Vec<Value> {
+    let mut served = Served::start();
+    served.next();
+    served.open(
+        "staff-engineer",
+        "staff_engineer_capital.jsonl",
+        STAFF_ENGINEER_BRIEF,
+    );
+    served.open("miette", "miette.jsonl", "You are Miette.");
+    served.open(
+        "coder",
+        "coder_asks.jsonl",
+        "You are the coder. Ask the staff engineer.",
+    );
+    let seen = served.route_until(|seen| {
+        count(seen, "turn_ended", "staff-engineer") == 3 && count(seen, "turn_ended", "coder") == 2
+    });
+    served.quit();
+    seen
+}
+
 fn alone() -> Vec<Value> {
     let mut served = Served::start();
     served.next();
@@ -144,5 +165,44 @@ fn a_session_cannot_take_the_harnesss_own_name() {
     served.next();
     served.open("harness", "coder.jsonl", "You are the coder.");
     let refused = served.next();
+    assert_eq!(refused.str_at("tell"), Some("refused"));
+}
+
+#[test]
+fn a_message_to_a_capitalised_miette_reaches_the_session_opened_as_miette() {
+    let seen = relayed_to_a_capital();
+    let refused = seen
+        .iter()
+        .any(|tell| tell.str_at("tell") == Some("refused"));
+    assert_eq!(
+        (refused, count(&seen, "delivered", "miette")),
+        (false, 1),
+        "{seen:#?}"
+    );
+}
+
+#[test]
+fn a_refusal_for_an_unknown_name_lists_the_open_names() {
+    let seen = alone();
+    let reason = seen
+        .iter()
+        .find(|tell| tell.str_at("tell") == Some("refused") && tell.str_at("message").is_some())
+        .and_then(|tell| tell.str_at("reason"))
+        .unwrap_or_default();
+    assert!(
+        reason.contains("open sessions: reviewer, staff-engineer"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn a_session_cannot_take_a_name_an_open_session_has_in_another_case() {
+    let mut served = Served::start();
+    served.next();
+    served.open("miette", "miette.jsonl", "You are Miette.");
+    served.open("Miette", "miette.jsonl", "You are Miette.");
+    let opened = served.next();
+    let refused = served.next();
+    assert_eq!(opened.str_at("tell"), Some("opened"));
     assert_eq!(refused.str_at("tell"), Some("refused"));
 }

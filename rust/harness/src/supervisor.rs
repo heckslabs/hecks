@@ -190,7 +190,8 @@ impl<W: Write> Supervisor<W> {
                 )
             }
         };
-        let session = op.str_at("session").unwrap_or_default().to_string();
+        let asked = op.str_at("session").unwrap_or_default().to_string();
+        let session = self.named(&asked).unwrap_or(asked);
         match op.str_at("op").unwrap_or_default() {
             "open" => self.open(&session, &op),
             "deliver" => self.deliver(&session, &op),
@@ -200,11 +201,32 @@ impl<W: Write> Supervisor<W> {
         }
     }
 
+    /// The open session's own name for `asked`, matched without regard to case. `open` refuses a
+    /// name that differs from an open one only in case, so at most one session matches.
+    fn named(&self, asked: &str) -> Option<String> {
+        self.sessions
+            .keys()
+            .find(|name| name.eq_ignore_ascii_case(asked))
+            .cloned()
+    }
+
+    /// The open sessions' names, for a refusal that names none the sender can reach.
+    fn open_names(&self) -> String {
+        let names: Vec<&str> = self.sessions.keys().map(String::as_str).collect();
+        if names.is_empty() {
+            return "open sessions: none".to_string();
+        }
+        format!("open sessions: {}", names.join(", "))
+    }
+
     fn open(&mut self, session: &str, op: &Value) -> Result<(), String> {
-        if session.is_empty() || session == HARNESS || self.sessions.contains_key(session) {
+        if session.is_empty()
+            || session.eq_ignore_ascii_case(HARNESS)
+            || self.sessions.contains_key(session)
+        {
             return self.refuse(
                 session,
-                "a session needs a name no open session has, and not the harness's own",
+                "a session needs a name no open session has (ignoring case), and not the harness's own",
             );
         }
         let Some(program) = op.str_at("program").filter(|name| !name.is_empty()) else {
@@ -294,9 +316,10 @@ impl<W: Write> Supervisor<W> {
     }
 
     fn deliver(&mut self, session: &str, op: &Value) -> Result<(), String> {
+        let from = op.str_at("from").unwrap_or_default();
         let delivery = Delivery {
             message: op.str_at("message").unwrap_or_default().to_string(),
-            from: op.str_at("from").unwrap_or_default().to_string(),
+            from: self.named(from).unwrap_or_else(|| from.to_string()),
             text: op.str_at("text").unwrap_or_default().to_string(),
             about: op
                 .str_at("about")
@@ -309,13 +332,16 @@ impl<W: Write> Supervisor<W> {
             return self.refuse(session, "a delivery needs a message id and text");
         }
         let refusal = match self.sessions.get(session) {
-            None => Some("no open session has that name"),
-            Some(target) if target.stdin.is_none() => Some("the session is stopping"),
+            None => Some(format!(
+                "no open session has that name; {}",
+                self.open_names()
+            )),
+            Some(target) if target.stdin.is_none() => Some("the session is stopping".to_string()),
             Some(_) => None,
         };
         if let Some(reason) = refusal {
-            self.refused_delivery(session, &delivery.message, reason)?;
-            return self.notify(session, &delivery, reason);
+            self.refused_delivery(session, &delivery.message, &reason)?;
+            return self.notify(session, &delivery, &reason);
         }
         self.write_or_hold(session, delivery)
     }
@@ -434,7 +460,8 @@ impl<W: Write> Supervisor<W> {
 
     fn stop(&mut self, session: &str) -> Result<(), String> {
         let Some(target) = self.sessions.get_mut(session) else {
-            return self.refuse(session, "no open session has that name");
+            let reason = format!("no open session has that name; {}", self.open_names());
+            return self.refuse(session, &reason);
         };
         if target.stdin.take().is_some() {
             let events = self.events.clone();
