@@ -4,8 +4,8 @@ require "fileutils"
 require_relative "support/hecks_harness_binary"
 
 # A session opened for a role is started as that role's agent, so the project's guard hook hears
-# the role and judges each Bash call; a role with no role file in the checkout is refused, since it
-# would run unguarded. The child is a stand-in `claude` that writes the arguments it was started with.
+# the role and judges each Bash call; a role with no role file in the checkout is refused, since
+# it would run unguarded. The child is a stand-in `claude` that writes its arguments.
 RSpec.describe "A harness session held to its role", :io do
   include_context "with the hecks-harness binary"
 
@@ -34,11 +34,16 @@ RSpec.describe "A harness session held to its role", :io do
     supervisor&.close
   end
 
+  def stopped_after(supervisor)
+    yield
+    supervisor.stop(name: "coder")
+    tell = supervisor.next_tell(5) until tell.nil? || tell["tell"] == "stopped"
+  end
+
   it "starts the role's session as that role's agent" do
     open_coder(checkout(%w[coder])) do |supervisor|
-      supervisor.open(name: "coder", brief: "go")
-      sleep 0.3
-      expect(File.read(File.join(@dir, "argv"))).to match(/--agent coder/)
+      stopped_after(supervisor) { supervisor.open(name: "coder", brief: "go") }
+      expect(File.read(File.join(@dir, "argv"))).to include("--agent coder")
     end
   end
 
