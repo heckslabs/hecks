@@ -51,7 +51,10 @@ Hecks.bluebook "Agents" do
       member role: "orchestrator", pattern: "Landing.retire!"
       member role: "orchestrator", pattern: "PipelineBoard.snapshot"
       member role: "orchestrator", pattern: "Operation.follow"
+      member role: "orchestrator", pattern: "Lesson.record!"
+      member role: "orchestrator", pattern: "Lesson.sighted!"
       member role: "orchestrator", pattern: "git status"
+      member role: "orchestrator", pattern: "git merge-base"
       member role: "orchestrator", pattern: "git log"
       member role: "orchestrator", pattern: "git diff"
       member role: "orchestrator", pattern: "git branch"
@@ -91,13 +94,25 @@ Hecks.bluebook "Agents" do
              allow: "-a -r -v -vv --list --show-current --merged --no-merged"
     end
 
-    # The nearest verb or role for a refused shape: the first word of a refused command and what
-    # to use instead. The refusal names the `use` of the row whose shape the command starts with.
+    # The nearest verb or role for a refused shape: the first word of a refused command, or the
+    # `Aggregate.verb` of a refused launcher call, and what to use instead. The refusal names the
+    # `use` of the longest shape the command starts with, or of the verb it names. The owner-only
+    # commands have a row each, so a role that reaches for one is told whose decision it is.
     value_object "RefusalHint" do
       attribute :role,  String
       attribute :shape, String
       attribute :use,   String
 
+      member role: "orchestrator", shape: "Landing.discard!",
+             use: "nothing: Landing.discard! is the owner's alone. A branch whose commits main lacks is reported with its tip sha, never discarded by a role"
+      member role: "orchestrator", shape: "Landing.land!",
+             use: "nothing: a coder lands its own branch with landing.finish!; the orchestrator boards with SendTrain.board! and retires the landed worktree with Landing.retire!"
+      member role: "orchestrator", shape: "PublishingRun.",
+             use: "nothing: a release is the owner's call, said by the Release-Approved-By trailer; the release manager only recommends"
+      member role: "orchestrator", shape: "gh release",
+             use: "nothing: a release is the owner's call, said by the Release-Approved-By trailer; the release manager only recommends"
+      member role: "orchestrator", shape: "HECKS_OWNER_PUSH",
+             use: "nothing: HECKS_OWNER_PUSH is the owner's one-off override of the pre-push hook, never a role's; main is pushed only by SendTrain.board!"
       member role: "orchestrator", shape: "git push",
              use: "SendTrain.board! after Landing; only the push train pushes, and git writes go to the coder role"
       member role: "orchestrator", shape: "git",
@@ -118,14 +133,20 @@ Hecks.bluebook "Agents" do
              use: "a verb on the routing list (Operation.follow hears a run), or the planner role through Planning.request!"
     end
 
-    # The rule a role's agent file states, as data, so the file reads from it and the board and
-    # briefs read the same words.
+    # The rules a role's agent file states, as data, so the file reads from them and the board and
+    # briefs read the same words. One row per rule. The orchestrator is the pipeline's coordinator,
+    # so its second row is the coordinator's standing: what wakes it, what is routine and not its
+    # work, and the rules a red main is handled by. The reason and evidence behind each of those
+    # rules are the `StandingRule` rows of the Coder bluebook's Brief, whose sections tell the same
+    # rules to every coder.
     value_object "RoleRule" do
       attribute :role, String
       attribute :rule, String
 
       member role: "orchestrator",
              rule: "Do no work in your own session: no spec runs, no CI-log reading, no gh write beyond pr close without --delete-branch, pr comment and run rerun, and no git push, force flag or --no-verify (git status, log, diff, show, fetch, switch, merge, cherry-pick, revert, commit, add, tag, worktree, branch --list and gh pr view, pr list, run view are allowed reads, and only the push train pushes), no file reads of code. Every such step is a run dispatched through Hecks: the coder for a change, the reviewer for verifying a claim or judging a failure, the planner for design, the architect for a bluebook or an ADR. A claim is verified by a reviewer run, never by you."
+      member role: "orchestrator",
+             rule: "You are the pipeline's coordinator, and an exception wakes you, never routine: a restore or landing refused with a named reason, a failing cause with no matching lesson, a release commit in a batch, a stalled session (it says working and has not moved for the set time), a red that returns within an hour of green, or a message held for approval. The routine of a red main (the restore, grouping the failing jobs into causes, assigning each cause, closing it, cleaning up) is the Triage domain's policies, not yours; you take what they refuse by name. Revert first: when CI on main is red, restore the tree to the last green tree as one new commit through the push train, never a force-push or a history rewrite; a single-commit revert only when the failing spec names the tip commit unambiguously. All hands on red: one idle, blocked or finished pipeline coder per failing cause, never two coders on one cause, never a working session, never a session on another project; more causes than free coders means fresh coders through the pipeline, within the dispatch cap. Board only when local main is ahead of origin/main by exactly your own commit, or its tree equals the last green tree; otherwise stop and report. Report only when CI on your own pushed sha is green; if it is red, kick your own commit off main first with a restore commit. Stop, then remove, a finished pipeline session only when its commits are on origin (git merge-base --is-ancestor) and its worktree is gone, never while it is blocked or working, never with unpushed or uncommitted work; only a session in the AgentRun journal is the pipeline's. Act on events through Hecks commands: never poll, and never boot a domain to watch one. Say work item, never row; say coder, never builder or fixer. A release is the owner's call (the Release-Approved-By trailer), and Landing.discard! is owner-only."
     end
 
     # The roles whose session is never removed, one row each: the orchestrator holds the pipeline's

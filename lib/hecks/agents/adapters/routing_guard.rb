@@ -59,15 +59,30 @@ module Hecks
         words.find { |word| word.match?(VERB_WORD) } || words.first.to_s
       end
 
+      # A hint for the verb a launcher call names comes first, so an owner-only command is answered
+      # with whose decision it is and not with a neighbouring verb of its aggregate.
       def refusal(name, text)
-        use = nearest_verb(name, text) || hint(name, text)
+        use = verb_hint(name, text) || nearest_verb(name, text) || hint(name, text)
         "#{name} routes only: use #{use}. Refused: #{text}"
       end
 
+      # The longest shape the command starts with wins, so `gh release` is answered before `gh`.
       def hint(name, text)
-        found = rows("RefusalHint", name).find { |row| text.start_with?(row[:shape]) }
+        found = rows("RefusalHint", name).select { |row| text.start_with?(row[:shape]) }.max_by { |row| row[:shape].size }
         found ? found[:use] : "a verb on the #{name} routing list, or dispatch another role through Work.plan!"
       end
+
+      # The hint whose shape is the `Aggregate.verb` of a launcher call, or its `Aggregate.` prefix,
+      # in either spelling (`Landing.land!` and `landing.land!` name one verb).
+      def verb_hint(name, text)
+        return unless text.match?(LAUNCHER)
+
+        verb = fold(verb_of(text.sub(LAUNCHER, "")))
+        found = rows("RefusalHint", name).find { |row| verb.start_with?(fold(row[:shape])) }
+        found&.fetch(:use)
+      end
+
+      def fold(word) = word.downcase.delete("_")
 
       # A routing row of the same aggregate as the launcher call, to name beside the refusal.
       def nearest_verb(name, text)
