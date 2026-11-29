@@ -1,0 +1,25 @@
+# The other domain the cross-domain reference fixture's Dock names: it declares the Carrier
+# that Dock.Open references as Freight::Carrier.
+Hecks.bluebook "Freight" do
+  vision "The carriers a dock may be opened for, declared in a domain of their own."
+
+  core
+
+  aggregate "Carrier" do
+    description "One freight carrier, addressed by its code."
+
+    identified_by :code
+    attribute :code, CarrierCode
+
+    value_object "CarrierCode" do
+      attribute :value, String, matches: :present
+    end
+
+    command "Register" do
+      goal "Register a carrier"
+
+      attribute :code, CarrierCode, sets: true
+      emits "CarrierRegistered"
+    end
+  end
+end

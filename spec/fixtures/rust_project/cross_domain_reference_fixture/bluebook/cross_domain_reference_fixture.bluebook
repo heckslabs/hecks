@@ -1,0 +1,27 @@
+# The smallest domain with a reference to another domain's aggregate: Dock.Open names a
+# Freight carrier this bluebook never declares, so a carrier offered in the wrong shape is
+# refused in the reference_wrong_shape wording with no "(… is known by …)" tail.
+Hecks.bluebook "CrossDomainReferenceFixture" do
+  vision "The smallest domain whose command references an aggregate that lives in another domain."
+
+  core
+
+  aggregate "Dock" do
+    description "One loading dock, addressed by its code, opened for a carrier from the freight domain."
+
+    identified_by :code
+    attribute :code, DockCode
+
+    value_object "DockCode" do
+      attribute :value, String, matches: :present
+    end
+
+    command "Open" do
+      goal "Open a dock for a carrier"
+
+      reference_to Freight::Carrier
+      attribute :code, DockCode, sets: true
+      emits "DockOpened"
+    end
+  end
+end
