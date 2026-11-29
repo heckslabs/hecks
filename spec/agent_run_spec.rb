@@ -150,6 +150,27 @@ RSpec.describe "AgentRun through the Agents port" do
     expect(running.map { |row| row["run"] }).not_to include("a-done")
   end
 
+  def events_after(mark) = @hecks.registry.event_log.to_a.drop(mark).map(&:name)
+
+  def ending_events(run, state)
+    dispatch(run)
+    mark = @hecks.registry.event_log.size
+    job("stand-in-session", state, "#{state} detail")
+    check(run)
+    events_after(mark)
+  end
+
+  it "rolls the queue forward when a session ends", :aggregate_failures do
+    events = ending_events("a-roll-end", "done")
+
+    expect(events).to include("SessionFinished", "RollRequested")
+    expect(events).not_to include("RollDeclined")
+  end
+
+  it "rolls the queue forward when a session fails" do
+    expect(ending_events("a-roll-fail", "failed")).to include("SessionFailed", "RollRequested")
+  end
+
   # One run whose job has ended and one still started, then one sweep.
   def sweep
     next_session("sweep-ended")
