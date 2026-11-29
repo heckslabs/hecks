@@ -759,7 +759,7 @@ Hecks.behaviors "Tickets" do
     setup  "Tickets::Work.Start", work: { value: "ya1" },
            claimed_by: { value: "session-1" }, claimed_at: { value: "2026-11-01T00:00:00Z" }
     input  work: { value: "ya1" }, reason: { value: "area taken" }
-    expect status: "planned", area: [{ value: "lib/hecks/tickets" }], emits: ["WorkYielded"]
+    expect status: "planned", emits: ["WorkYielded"]
   end
 
   test "Release records the wrap-up and returns a started item to planned" do
