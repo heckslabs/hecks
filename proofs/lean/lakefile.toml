@@ -4,4 +4,4 @@ defaultTargets = ["HecksProofs"]
 [[lean_lib]]
 name = "HecksProofs"
 srcDir = "."
-roots = ["RelationshipExperiment", "OneFire", "CrystalExperiment", "AuthorityRelationship", "ExecutableRelationship", "RealizationBoundary", "PreStateEffects"]
+roots = ["RelationshipExperiment", "OneFire", "CrystalExperiment", "AuthorityRelationship", "ExecutableRelationship", "RealizationBoundary", "PreStateEffects", "CollectionAlgebra"]
