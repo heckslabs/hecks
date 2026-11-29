@@ -39,6 +39,15 @@ module HarnessStaffEngineerWorld
     { "staff-engineer" => 3, "miette" => 2, "coder" => 2 }
   ).freeze
 
+  # The staff engineer addresses "Miette" while the session was opened as "miette".
+  CAPITALISED = Scene.new(
+    %w[staff-engineer],
+    { "miette" => "You are Miette. Answer the staff engineer in your own words.",
+      "coder"  => "You are the coder. Ask the staff engineer when a relay rule is unclear." },
+    { "staff-engineer" => "staff_engineer_capital", "coder" => "coder_asks" },
+    { "staff-engineer" => 3, "miette" => 2, "coder" => 2 }
+  ).freeze
+
   UNREACHED = Scene.new(
     %w[staff-engineer],
     { "reviewer" => "You are the reviewer. Ask the staff engineer when a rule is unclear." },
@@ -100,6 +109,14 @@ RSpec.describe "The staff engineer as a Harness session", :io do
 
     it "declines nothing" do
       expect(payloads("Declined")).to be_empty
+    end
+  end
+
+  describe "when the staff engineer addresses Miette with a capital and the session is miette" do
+    let(:run) { HarnessStaffEngineerWorld.played(HarnessStaffEngineerWorld::CAPITALISED) }
+
+    it "reaches her and refuses nothing" do
+      expect([values("DeliveryRefused", :key), payloads("MessageDelivered").size]).to eq([[], 4])
     end
   end
 
