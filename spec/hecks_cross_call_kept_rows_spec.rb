@@ -15,8 +15,7 @@ RSpec.describe "cross-call kept rows" do
     %w[Hecks ModelCheckRun] => "both",
     %w[Tickets Finding]     => "main",
     %w[Tickets Work]        => "main",
-    %w[Tickets Sprint]      => "main",
-    %w[Protocols Agreement] => "main"
+    %w[Tickets Sprint]      => "main"
   }.each do |(domain, aggregate), checkout|
     it "keeps #{domain}::#{aggregate} for the #{checkout} checkout, with a reason", :aggregate_failures do
       row = Hecks::Adapters::KeptRows.find(rows, domain, aggregate)

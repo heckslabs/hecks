@@ -29,8 +29,6 @@ module Hecks
       hecks:       "lib/hecks/hecks",
       # The LocalLayer domain: edits recorded locally, applied through the pipeline as one batch.
       local_layer: "lib/hecks/local_layer",
-      # The Harness domain: agent sessions the supervisor in rust/harness holds, and their mail.
-      harness:     "lib/hecks/harness",
       # The Docs domain: a documentation page made of regions, each with where its words come from.
       docs:        "lib/hecks/docs",
       # A package vendored via `attaches ... from: :vendor` — nested inside the
@@ -50,16 +48,11 @@ module Hecks
       rails_app:      "lib/hecks/rails_app/bluebook/*.bluebook",
       tickets:        "lib/hecks/tickets/bluebook/*.bluebook",
       tenancy:        "lib/hecks/tenancy/bluebook/*.bluebook",
-      questions:      "lib/hecks/questions/*.bluebook",
       bulk:           "lib/hecks/bulk/bluebook/*.bluebook",
       # The Clients bluebook boots from its own directory beside its hecksagon.
       clients:        "lib/hecks/clients/*.bluebook",
       # The LiveDiscovery bluebook boots from its own directory beside its hecksagon.
       live_discovery: "lib/hecks/live_discovery/*.bluebook",
-      # The StaffEngineer bluebook boots from its own directory beside its hecksagon.
-      staff_engineer: "lib/hecks/staff_engineer/*.bluebook",
-      # The Protocols bluebook boots from its own directory beside its hecksagon.
-      protocols:      "lib/hecks/protocols/*.bluebook",
       fixture:        "spec/fixtures/**/*.bluebook"
     }.freeze
 

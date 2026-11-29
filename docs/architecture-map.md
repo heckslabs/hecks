@@ -80,8 +80,7 @@ directories its files sit in, and the vision it declares, written from the files
 - **Refusal** (`lib/hecks/framework/bluebook/`): A command the domain refused leaves a fact, so a policy can answer what was turned away.
 - **Expression** (`lib/hecks/grammar/`): The subset of regular Ruby a predicate is allowed to be — small enough that every target can evaluate it, and carried as canonical text so no two readers can disagree about what was said.
 - **Translation** (`lib/hecks/grammar/`, `lib/hecks/language/translation/`): The declared bridge from one era of a domain's storage shape to the next — every rule checkable, every loss written down, carried as one edge file.
-- **Harness** (`lib/hecks/harness/`): A session opens on a brief and runs until it is stopped; a message one session sends another is posted here, delivered by policy and timed from sent to delivered.
-- **Hecks** (`lib/hecks/hecks/`, `lib/hecks/hecks/build/`, `lib/hecks/hecks/check/`, `lib/hecks/hecks/crew/`, `lib/hecks/hecks/evolve/`, `lib/hecks/hecks/find/`, `lib/hecks/hecks/migrate/`, `lib/hecks/hecks/operate/`, `lib/hecks/hecks/release/`, `lib/hecks/hecks/serve/`, `lib/hecks/hecks/start/`, `lib/hecks/hecks/test/`): Compile and regenerate.
+- **Hecks** (`lib/hecks/hecks/`, `lib/hecks/hecks/build/`, `lib/hecks/hecks/check/`, `lib/hecks/hecks/evolve/`, `lib/hecks/hecks/find/`, `lib/hecks/hecks/migrate/`, `lib/hecks/hecks/operate/`, `lib/hecks/hecks/release/`, `lib/hecks/hecks/serve/`, `lib/hecks/hecks/start/`, `lib/hecks/hecks/test/`): Compile and regenerate.
 - **Adapter** (`lib/hecks/language/`): The .adapter language, declared in itself. An adapter is a real, swappable implementation of one resource port — Memory, Postgres, Sqlite, and the rest — naming which fields (and which secrets) a world's own wiring for it must supply.
 - **Port** (`lib/hecks/language/`): The .port language, declared in itself. A port names one resource a domain's own aggregates call by verb — persisted_by, posted_by, whatever a bluebook spells — bound to a real driven adapter at the world level. A sibling artifact to the bluebook, not part of one: the same port name is reused across every domain that needs the same kind of entry point.
 - **Bluebook** (`lib/hecks/language/bluebook/`): The bluebook language, declared in itself. Loading a domain becomes dispatching commands into this meta-domain ; the IR it stores must equal the IR the DSL builder produces. The floor that stays hand-written is the interpreter — evaluating a predicate held as data — and IO.
@@ -92,11 +91,8 @@ directories its files sit in, and the vision it declares, written from the files
 - **World** (`lib/hecks/language/world/`)
 - **LiveDiscovery** (`lib/hecks/live_discovery/`): A discovery call is consented before it is captured, keeps its turns as they were said, and shows the client only what the owner sends.
 - **LocalLayer** (`lib/hecks/local_layer/`): A bluebook is edited locally as recorded typed edits, and the pipeline takes them as one batch, shown as a diff and checked first.
-- **Protocols** (`lib/hecks/protocols/`): A role proposes a working agreement; the roles it affects settle it by a quick yes or a veto with a reason; an accepted agreement is recorded and a peer flags a break for the retrospective.
-- **Questions** (`lib/hecks/questions/`): What a blocked session asks of the operator, tagged by kind, and which kinds the board may answer without a person.
 - **RailsApp** (`lib/hecks/rails_app/bluebook/`): Name a Rails app and shape its lists; every page else is derived from the domain.
 - **Site** (`lib/hecks/site/bluebook/`): Declare a site's routes once and project them into the TypeScript its pages, navigation and CMS read.
-- **StaffEngineer** (`lib/hecks/staff_engineer/`): Miette coaches the crew from evidence: what she saw comes before what she advises, her words are relayed as hers, and what touches one of her vows is the owner's to decide.
 - **Tenancy** (`lib/hecks/tenancy/bluebook/`): Which tenants exist, which realm and storage each one owns, and whether each is currently allowed to run, is one queryable, historical fact — not scattered across a world-file overlay and a validation-only command.
 - **Tickets** (`lib/hecks/tickets/bluebook/`): Track what Hecks needs, decide it, ship it, and drive GitHub from the record.
 <!-- generated:end -->

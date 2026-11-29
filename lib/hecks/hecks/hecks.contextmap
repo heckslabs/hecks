@@ -16,7 +16,6 @@ Hecks.context_map "Hecks" do
   context "Deploy"
   context "Site"
   context "Tickets"
-  context "Protocols"
   context "Clients"
 
   # Client material never enters the public repo: Clients (its own bluebook, each client's record
@@ -37,7 +36,6 @@ Hecks.context_map "Hecks" do
   separate_ways "Deploy", "Clients"
   separate_ways "Site", "Clients"
   separate_ways "Tickets", "Clients"
-  separate_ways "Protocols", "Clients"
 
   # Deploy's `Tenant` is a validated request; Tenancy's `Tenant` is a fact. Tenancy's hecksagon
   # translates Deploy's `TenantProvisioned` into its own `Register`, so Deploy's model never reaches it.
