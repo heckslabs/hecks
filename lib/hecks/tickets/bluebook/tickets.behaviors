@@ -752,6 +752,16 @@ Hecks.behaviors "Tickets" do
     expect pomodoros_spent: { value: 4 }
   end
 
+  test "Yield keeps the area of a rescoped item that was started" do
+    tests "Yield", on: "Work"
+    setup  "Tickets::Work.Plan", work: { value: "ya1" }, title: { value: "Scoped" }
+    setup  "Tickets::Work.Rescope", work: { value: "ya1" }, area: [{ value: "lib/hecks/tickets" }]
+    setup  "Tickets::Work.Start", work: { value: "ya1" },
+           claimed_by: { value: "session-1" }, claimed_at: { value: "2026-11-01T00:00:00Z" }
+    input  work: { value: "ya1" }, reason: { value: "area taken" }
+    expect status: "planned", emits: ["WorkYielded"]
+  end
+
   test "Release records the wrap-up and returns a started item to planned" do
     tests "Release", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "rl1" }, title: { value: "Released" }

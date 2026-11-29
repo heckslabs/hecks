@@ -1373,7 +1373,8 @@ Hecks.bluebook "Tickets" do
     end
 
     # A started work item is claimed: the second Start on it is refused, since only a planned one
-    # starts.
+    # starts. The area it claims is the one the caller
+    # names, which a launcher reads from the item: a yield keeps it for the next start.
     command "Start" do
       role "Maintainer"
       goal "Claim a planned work item for one session, recording who claimed it and when"
@@ -1429,7 +1430,7 @@ Hecks.bluebook "Tickets" do
     # A started work item that may not go on goes back to the plan with the refusal as its reason:
     # its area overlapped another started work item's, it would start more work items than the cap
     # allows (the WorkAreas or WorkLimits port refuses it by name), or the architect's review of its
-    # plan said rethink and the coder session handed it back.
+    # plan said rethink and the coder session handed it back. The item keeps its area.
     command "Yield" do
       goal "Return a started work item to the plan, with the refusal that sent it back"
 
@@ -1442,7 +1443,6 @@ Hecks.bluebook "Tickets" do
 
       sets :claimed_by, to: ""
       sets :claimed_at, to: ""
-      sets :area, to: []
       sets :budget_minutes, to: 0
 
       emits "WorkYielded"
