@@ -1,0 +1,424 @@
+# The Foldup: how an app is shown to a person. One Foldup is attached to each app; the app's own
+# bluebook says nothing about screens. Folded, it is a greeting: one prompt and at most one offer.
+# Folded out, it is views, each a small declaration made in reply to a request, kept only when a
+# person keeps it. Where the builder is unsure it raises a callout on the part concerned and goes on.
+
+Hecks.bluebook "Foldup" do
+  vision "An app greets a person with one prompt and at most one offer; views are declared on request and kept by use; a question is asked in place and never blocks."
+
+  supporting
+
+  # One app's Foldup: its greeting, and the one offer the greeting may carry.
+  aggregate "Foldup" do
+    description "The Foldup attached to one app: the line it greets a person with, and the single command it may offer."
+
+    identified_by :world
+
+    attribute :world,   WorldName
+    attribute :prompt,  Line, optional: true
+    attribute :offered, CommandName, optional: true
+    attribute :words,   Line, optional: true
+
+    # The app this Foldup is attached to, by the name of its World.
+    value_object "WorldName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Line" do
+      attribute :value, String, matches: :present
+    end
+
+    # The command an offer puts in front of a person, as the app's bluebook names it.
+    value_object "CommandName" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "quiet" do
+      transition "Offer" => "offering", from: "quiet"
+      transition "Take"  => "quiet",    from: "offering"
+      transition "Pass"  => "quiet",    from: "offering"
+      # A Foldup abides: quiet or offering, it waits for a person and no clock decides.
+      mark :rests, "quiet", "offering"
+    end
+
+    query "Offering" do
+      where(status: "offering")
+      order_by :world
+    end
+
+    command "Attach" do
+      role "Builder"
+      goal "Attach a Foldup to an app, so the app is shown without declaring a screen"
+
+      attribute :world, WorldName
+
+      sets :world
+
+      emits "FoldupAttached"
+    end
+
+    command "Greet" do
+      role "Builder"
+      goal "Set the one line the app greets a person with"
+
+      reference_to Foldup
+      attribute :prompt, Line, sets: true
+
+      emits "GreetingSet"
+    end
+
+    # A prediction is an offer, never an action: the command is named and shown, and nothing runs
+    # until a person takes it. The lifecycle keeps the greeting to one offer at a time.
+    command "Offer" do
+      role "System"
+      goal "Put one command in front of a person, with the words on its button"
+
+      reference_to Foldup
+      attribute :offered, CommandName, sets: true
+      attribute :words,   Line, sets: true
+
+      emits "OfferMade"
+    end
+
+    command "Take" do
+      role "Person"
+      goal "Take the offer, so the app runs the command it named"
+
+      reference_to Foldup
+
+      emits "OfferTaken"
+    end
+
+    command "Pass" do
+      role "Person"
+      goal "Pass on the offer, so the greeting goes quiet"
+
+      reference_to Foldup
+
+      emits "OfferPassed"
+    end
+  end
+
+  # One view: a query of the app and the shape it is drawn in. Declared in reply to a request and
+  # gone when the person is done, unless they keep it. A kept view has a place that never changes.
+  aggregate "View" do
+    description "One view of an app: the query it shows, the shape it is drawn in, how often it was opened, and its place once a person keeps it."
+
+    identified_by :key
+
+    attribute :key,      ViewKey
+    reference_to Foldup
+    attribute :query,    QueryName
+    attribute :shape,    Shape
+    attribute :lacks,    Note, optional: true
+    attribute :shown_to, RoleName, optional: true
+    attribute :place,    Place, optional: true
+    attribute :opened,   Count, default: { value: 0 }
+
+    value_object "ViewKey" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "WorldName" do
+      attribute :value, String, matches: :present
+    end
+
+    # The query of the app the view shows, as the app's bluebook names it.
+    value_object "QueryName" do
+      attribute :value, String, matches: :present
+    end
+
+    # The short list of shapes a view is drawn in. "unmodelled" is the declared escape: a view the
+    # list cannot express yet, shown as it can be and said out loud.
+    value_object "Shape" do
+      attribute :value, String, one_of: ["list", "grid", "timeline", "card", "unmodelled"]
+    end
+
+    # What an unmodelled view could not express, in plain words.
+    value_object "Note" do
+      attribute :value, String, matches: :present
+    end
+
+    # The least role that sees the view; a view with none is shown to everyone the app admits.
+    value_object "RoleName" do
+      attribute :value, String, matches: :present
+    end
+
+    # Where a kept view sits, counted from the top.
+    value_object "Place" do
+      attribute :value, Integer
+
+      invariant("a place is counted from one") { value.positive? }
+    end
+
+    value_object "Count" do
+      attribute :value, Integer
+    end
+
+    lifecycle :status, default: "ephemeral" do
+      transition "Keep"    => "kept",      from: "ephemeral"
+      transition "Discard" => "discarded", from: "ephemeral"
+      # An ephemeral view waits for the person who asked for it. Kept is an end: a kept view stays
+      # where it is, and nothing moves it.
+      mark :rests, "ephemeral"
+      mark :terminal, "kept", "discarded"
+    end
+
+    query "Kept" do
+      attribute :world, WorldName
+      where(status: "kept", foldup: :world)
+      order_by :"place.value"
+    end
+
+    query "Unmodelled" do
+      where(:"shape.value" => "unmodelled")
+      order_by :key
+    end
+
+    # The builder replies in bluebook: the answer to a request is this declaration, drawn at once.
+    command "Declare" do
+      role "Builder"
+      goal "Declare a view in reply to a request: a query of the app and the shape to draw it in"
+
+      attribute :key,   ViewKey
+      attribute :query, QueryName
+      attribute :shape, Shape
+      attribute :lacks, Note, optional: true
+
+      sets :key
+      sets :foldup
+      sets :query
+      sets :shape
+      sets :lacks
+
+      emits "ViewDeclared"
+    end
+
+    command "Restrict" do
+      role "Builder"
+      goal "Say the least role that sees the view"
+
+      reference_to View
+      attribute :shown_to, RoleName, sets: true
+
+      given("a discarded view is not restricted") { status != "discarded" }
+
+      emits "ViewRestricted"
+    end
+
+    # Opening is an event: it is what keeping and anticipation read.
+    command "Open" do
+      role "Person"
+      goal "Open the view, and record that it was opened"
+
+      reference_to View
+
+      given("a discarded view is not opened") { status != "discarded" }
+
+      sets :opened, increment: { value: 1 }
+
+      emits "ViewOpened"
+    end
+
+    # Keep moves the view once, from ephemeral, and nothing sets a place afterwards: a kept view
+    # stays where the person put it.
+    command "Keep" do
+      role "Person"
+      goal "Keep the view at a place that never changes"
+
+      reference_to View
+      attribute :place, Place, sets: true
+
+      given("a view that is not yet modelled is not kept") { shape.value != "unmodelled" }
+
+      emits "ViewKept"
+    end
+
+    command "Discard" do
+      role "Person"
+      goal "Let an ephemeral view go"
+
+      reference_to View
+
+      emits "ViewDiscarded"
+    end
+  end
+
+  # One question the builder could not settle alone, pinned to the part of the app it concerns.
+  # Building goes on with the recommended answer, which stands as provisional until a person
+  # confirms it or gives another.
+  aggregate "Callout" do
+    description "A question pinned to a part of an app: its choices, the recommended one the app is built on meanwhile, and the answer once a person gives it."
+
+    identified_by :key
+
+    attribute :key,         CalloutKey
+    reference_to Foldup
+    attribute :about,       Part
+    attribute :question,    Line
+    attribute :recommended, Choice
+    attribute :choices,     list_of(Choice)
+    attribute :answer,      Choice, optional: true
+
+    value_object "CalloutKey" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "WorldName" do
+      attribute :value, String, matches: :present
+    end
+
+    # The part of the app the question is about, as its bluebook names it: an aggregate, a command
+    # or a rule.
+    value_object "Part" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Line" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Choice" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "provisional" do
+      transition "Confirm" => "answered", from: "provisional"
+      transition "Settle"  => "answered", from: "provisional"
+      # A callout never blocks: the app is built on the recommended answer while it waits.
+      mark :rests, "provisional"
+      mark :terminal, "answered"
+    end
+
+    query "Waiting" do
+      attribute :world, WorldName
+      where(status: "provisional", foldup: :world)
+      order_by :key
+    end
+
+    command "Raise" do
+      role "Builder"
+      goal "Ask a question on the part of the app it concerns, and go on with the recommended answer"
+
+      attribute :key,         CalloutKey
+      attribute :about,       Part
+      attribute :question,    Line
+      attribute :recommended, Choice
+
+      sets :key
+      sets :foldup
+      sets :about
+      sets :question
+      sets :recommended
+
+      emits "CalloutRaised"
+    end
+
+    command "AddChoice", from: "provisional" do
+      role "Builder"
+      goal "Add one answer a person may choose"
+
+      reference_to Callout
+      attribute :choice, Choice
+
+      given("a callout offers a handful of choices") { choices.size < 5 }
+
+      sets :choices, append: { value: :choice }
+
+      emits "ChoiceAdded"
+    end
+
+    command "Confirm" do
+      role "Person"
+      goal "Confirm the recommended answer the app was built on"
+
+      reference_to Callout
+
+      emits "CalloutConfirmed"
+    end
+
+    command "Settle" do
+      role "Person"
+      goal "Give another answer than the recommended one, so the app changes in place"
+
+      reference_to Callout
+      attribute :answer, Choice, sets: true
+
+      emits "CalloutSettled"
+    end
+  end
+
+  # One question about a decision already made, asked once its result is in the record.
+  aggregate "Probe" do
+    description "A question about a past decision whose result is now known: what was decided, what is asked, and the person's reply."
+
+    identified_by :key
+
+    attribute :key,      ProbeKey
+    reference_to Foldup
+    attribute :decision, Line
+    attribute :question, Line
+    attribute :reply,    Line, optional: true
+
+    value_object "ProbeKey" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "WorldName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Line" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "posed" do
+      transition "Reply" => "replied", from: "posed"
+      transition "Skip"  => "skipped", from: "posed"
+      # A probe is for picking back up: it waits, and skipping it costs nothing.
+      mark :rests, "posed"
+      mark :terminal, "replied", "skipped"
+    end
+
+    query "Posed" do
+      attribute :world, WorldName
+      where(status: "posed", foldup: :world)
+      order_by :key
+    end
+
+    command "Pose" do
+      role "Builder"
+      goal "Ask one question about a past decision whose result is now known"
+
+      attribute :key,      ProbeKey
+      attribute :decision, Line
+      attribute :question, Line
+
+      sets :key
+      sets :foldup
+      sets :decision
+      sets :question
+
+      emits "ProbePosed"
+    end
+
+    command "Reply" do
+      role "Person"
+      goal "Answer the probe in a line"
+
+      reference_to Probe
+      attribute :reply, Line, sets: true
+
+      emits "ProbeReplied"
+    end
+
+    command "Skip" do
+      role "Person"
+      goal "Leave the probe unanswered"
+
+      reference_to Probe
+
+      emits "ProbeSkipped"
+    end
+  end
+end
