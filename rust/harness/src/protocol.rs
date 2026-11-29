@@ -228,6 +228,19 @@ pub fn claude_args(model: Option<&str>, tools: &[String]) -> Vec<String> {
     args
 }
 
+/// `args` with `--agent <role>` added when a role is named and `args` do not already name an agent,
+/// so Claude Code's hook input carries the role and the project's guard hook can judge each call.
+pub fn named_agent(mut args: Vec<String>, role: Option<&str>) -> Vec<String> {
+    let Some(role) = role.filter(|name| !name.is_empty()) else {
+        return args;
+    };
+    if !args.iter().any(|arg| arg == "--agent") {
+        args.push("--agent".to_string());
+        args.push(role.to_string());
+    }
+    args
+}
+
 /// The built-in tools a role's `tools` line names, once each: `Agent(Explore)` is `Agent` (the
 /// subagent type is not limited until tools are governed), and an `mcp__` tool is dropped, since
 /// the child serves only the harness's own MCP server.
@@ -395,5 +408,27 @@ mod tests {
     #[test]
     fn names_no_tools_flag_when_the_role_names_none() {
         assert!(!claude_args(None, &[]).iter().any(|arg| arg == "--tools"));
+    }
+
+    fn strings(words: &[&str]) -> Vec<String> {
+        words.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn names_the_role_as_the_child_s_agent() {
+        let args = named_agent(strings(&["-p"]), Some("coder"));
+        assert_eq!(args, strings(&["-p", "--agent", "coder"]));
+    }
+
+    #[test]
+    fn names_no_agent_for_a_session_with_no_role() {
+        assert_eq!(named_agent(strings(&["-p"]), None), strings(&["-p"]));
+        assert_eq!(named_agent(strings(&["-p"]), Some("")), strings(&["-p"]));
+    }
+
+    #[test]
+    fn keeps_an_agent_the_args_already_name() {
+        let args = strings(&["--agent", "reviewer", "-p"]);
+        assert_eq!(named_agent(args.clone(), Some("coder")), args);
     }
 }

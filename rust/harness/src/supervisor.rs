@@ -38,7 +38,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -110,6 +110,22 @@ pub struct Supervisor<W: Write> {
     sent: BTreeMap<String, u64>,
     requests: u64,
     quitting: bool,
+}
+
+/// Whether `program` is Claude Code, by its file name.
+fn is_claude(program: &str) -> bool {
+    Path::new(program)
+        .file_name()
+        .is_some_and(|name| name == "claude")
+}
+
+/// The role file a session for `role` lacks in its checkout (`cwd`, or the current directory),
+/// when it lacks it: Claude Code only names the role to the guard hook when that file exists.
+fn missing_role_file(role: &str, cwd: Option<&str>) -> Option<String> {
+    let file = Path::new(cwd.filter(|dir| !dir.is_empty()).unwrap_or("."))
+        .join(".claude/agents")
+        .join(format!("{role}.md"));
+    (!file.is_file()).then(|| file.display().to_string())
 }
 
 /// Runs the supervisor until the caller quits or closes its stdin, and every child has exited.
@@ -240,7 +256,8 @@ impl<W: Write> Supervisor<W> {
             .filter_map(Value::as_str)
             .map(ToString::to_string)
             .collect();
-        let args: Vec<String> = op.get("args").and_then(Value::as_array).map_or_else(
+        let explicit = op.get("args").and_then(Value::as_array);
+        let mut args: Vec<String> = explicit.map_or_else(
             || protocol::claude_args(op.str_at("model"), &tools),
             |args| {
                 args.iter()
@@ -249,6 +266,16 @@ impl<W: Write> Supervisor<W> {
                     .collect()
             },
         );
+        let role = op.str_at("role").filter(|name| !name.is_empty());
+        if explicit.is_none() || is_claude(program) {
+            if let Some(missing) = role.and_then(|name| missing_role_file(name, op.str_at("cwd"))) {
+                return self.refuse(
+                    session,
+                    &format!("no role file {missing}: the role would run unguarded"),
+                );
+            }
+            args = protocol::named_agent(args, role);
+        }
         let mut command = Command::new(program);
         command
             .args(&args)
