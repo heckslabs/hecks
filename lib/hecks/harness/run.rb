@@ -4,6 +4,7 @@ require "hecks"
 require_relative "supervisor"
 require_relative "launch"
 require_relative "tells"
+require_relative "working"
 require_relative "roles"
 
 module Hecks
@@ -16,8 +17,11 @@ module Hecks
 
       DIR = __dir__
 
-      # How long the pump waits for one tell.
+      # How long the pump waits for one tell while no session is mid-turn.
       TELL_SECONDS = 30
+
+      # How long a session mid-turn may say nothing, a tool running, before the run is stalled.
+      WORK_SECONDS = 900
 
       # @return [Hecks::Runtime] the booted Harness
       attr_reader :runtime
@@ -34,6 +38,7 @@ module Hecks
         @runtime = Hecks.boot(dir, install_driving: false, environment: "memory")
         @supervisor = Supervisor.current = Supervisor.new(launch: launch, tick_ms: tick_ms, record: record, binary: binary)
         @tells = []
+        @working = Working.new
       end
 
       # Opens a session on its brief, as the Owner.
@@ -87,7 +92,8 @@ module Hecks
       #
       # @yieldparam tells [Array<Hash>] the tells read so far
       # @return [void]
-      # @raise [Stalled] when no tell comes in {TELL_SECONDS}
+      # @raise [Stalled] when no tell comes in {TELL_SECONDS} and no session is mid-turn, or when a
+      #   session mid-turn says nothing for {WORK_SECONDS}
       def pump
         pump_one until yield(@tells)
       end
@@ -106,9 +112,19 @@ module Hecks
       private
 
       def pump_one
-        tell = @supervisor.next_tell(TELL_SECONDS) || raise(Stalled, "no tell in #{TELL_SECONDS} s")
+        tell = @supervisor.next_tell(TELL_SECONDS)
+        @working.note(tell) if tell
+        check_working(tell)
+        return unless tell
+
         @tells << tell
         Tells.record(runtime, tell)
+      end
+
+      def check_working(tell)
+        silent = @working.silent_past(WORK_SECONDS)&.tap { |name| @working.forget(name) }
+        raise Stalled, "session #{silent} said nothing in #{WORK_SECONDS} s" if silent
+        raise Stalled, "no tell in #{TELL_SECONDS} s" unless tell || @working.any?
       end
 
       def owner(verb, args)
