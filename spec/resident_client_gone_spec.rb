@@ -16,6 +16,10 @@ RSpec.describe "a launcher whose resident is gone" do
 
   def client = resident::Client
 
+  # A gone resident marks the client module, which outlives the example; clear it so the
+  # next spec in this process starts with no resident marked gone.
+  after { client.instance_variable_set(:@gone, nil) }
+
   def finish_quietly
     $stderr = StringIO.new
     Timeout.timeout(6) { client.finish(ends.first) }

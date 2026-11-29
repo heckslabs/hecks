@@ -152,9 +152,9 @@ RSpec.describe Hecks::Runtime::RoleShadow do
       expect(report.lines.first).to include("7 role-gated commands, 0 reactions to one, 0 unresolved targets")
     end
 
-    # Every reaction this repository's launcher and agent harness run states the role it runs as,
-    # so a cascade a stated caller begins is not refused under `enforce`.
-    %w[lib/hecks/hecks lib/hecks/harness].each do |domain|
+    # Every reaction this repository's launcher runs states the role it runs as, so a cascade a
+    # stated caller begins is not refused under `enforce`.
+    %w[lib/hecks/hecks].each do |domain|
       it "lists no reaction or mismatch row for #{domain}" do
         own = described_class.of_directory(File.join(InMemoryDomain::ROOT, domain))
         expect(own).not_to match(/^(reaction|mismatch) /)

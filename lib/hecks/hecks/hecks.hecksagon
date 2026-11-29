@@ -2,7 +2,7 @@ Hecks.hecksagon "Hecks" do
   attaches "Governance"
 
   # The bluebooks the gem carries: the language declared in itself (Paging comes with Bluebook),
-  # Expression, Tenancy, Deploy, Site, Tickets (which brings its own ports) and Protocols.
+  # Expression, Tenancy, Deploy, Site and Tickets (which brings its own ports).
   attaches "Bluebook"
   attaches "Hecksagon"
   attaches "World"
@@ -14,7 +14,6 @@ Hecks.hecksagon "Hecks" do
   attaches "Deploy"
   attaches "Site"
   attaches "Tickets"
-  attaches "Protocols"
   # Persistence is not bound here, so the domain is in Memory. A copy opts in with a
   # hecks.local.hecksagon whose `persisted_by` the attached bluebooks inherit (ADR 0136).
 
@@ -119,22 +118,6 @@ Hecks.hecksagon "Hecks" do
       attribute :run, RunKey
       answers "OverlayAnswered"
       refuses "OverlayRefused"
-    end
-  end
-
-  # The crew as Harness sessions, under one supervisor: refused when a role cannot be read or the
-  # binary is not built. A replay of a run's journal is refused when it did otherwise than the run.
-  Hecks::Crew.port "Bringing" do
-    asks "BringUp", to: Crew do
-      attribute :run, RunKey
-      answers "CrewStopped"
-      refuses "CrewNotBroughtUp"
-    end
-
-    asks "ReplayJournal", to: Crew do
-      attribute :run, RunKey
-      answers "CrewReplayed"
-      refuses "CrewNotReplayed"
     end
   end
 

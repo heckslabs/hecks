@@ -1,4 +1,0 @@
-{"note":"A session that starts a turn and then says nothing for far longer than any run waits."}
-{"expect":"user","contains":"You are"}
-{"emit":{"type":"system","subtype":"init","session_id":"replay-silent","tools":["mcp__hecks__send_message"],"mcp_servers":[{"name":"hecks","status":"connected"}]}}
-{"emit":{"type":"result","subtype":"success","is_error":false,"result":"Never reached."},"after_ms":6000}
