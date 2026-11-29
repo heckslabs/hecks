@@ -126,7 +126,7 @@ fn a_delivery_to_no_open_session_is_refused_by_name() {
         (
             Some("refused"),
             Some("x-1"),
-            Some("no open session has that name")
+            Some("no open session has that name; open sessions: none")
         )
     );
 }
