@@ -34,6 +34,11 @@ module Hecks
       # @return [Boolean] whether any session is mid-turn
       def any? = !@last.empty?
 
+      # Stops waiting on a session the run has reported stalled, so the run can still be closed.
+      #
+      # @return [void]
+      def forget(name) = @last.delete(name)
+
       # @param seconds [Numeric] how long a working session may say nothing
       # @return [String, nil] the working session silent the longest past `seconds`, or nil
       def silent_past(seconds)
