@@ -37,7 +37,7 @@ RSpec.describe "A harness session held to its role", :io do
   def stopped_after(supervisor)
     yield
     supervisor.stop(name: "coder")
-    tell = supervisor.next_tell(5) until tell.nil? || tell["tell"] == "stopped"
+    loop { break if (supervisor.next_tell(5) || { "tell" => "stopped" })["tell"] == "stopped" }
   end
 
   it "starts the role's session as that role's agent" do
