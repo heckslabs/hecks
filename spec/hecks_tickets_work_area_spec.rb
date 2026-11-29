@@ -40,12 +40,12 @@ RSpec.describe "Work area claims" do
     expect(work["reason"]).to include("area/b", "lib/hecks/tickets")
   end
 
-  it "drops the claim of a row sent back to the plan", :aggregate_failures do
+  it "drops the claim of a row sent back to the plan, keeping its area", :aggregate_failures do
     start("area/k", "lib/hecks/tickets")
     work = start("area/l", "lib/hecks/tickets")
 
     expect(work.values_at("claimed_by", "claimed_at", "budget_minutes")).to eq(["", "", 0])
-    expect(work["area"]).to be_empty
+    expect(work["area"]).to eq(["lib/hecks/tickets"])
   end
 
   it "drops the claim of a released row", :aggregate_failures do
