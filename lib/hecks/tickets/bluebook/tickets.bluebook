@@ -1373,7 +1373,8 @@ Hecks.bluebook "Tickets" do
     end
 
     # A started work item is claimed: the second Start on it is refused, since only a planned one
-    # starts. The area it claims is the one Plan or Rescope gave it: Start leaves it as it was.
+    # starts. The area it claims is the one the caller
+    # names, which a launcher reads from the item: a yield keeps it for the next start.
     command "Start" do
       role "Maintainer"
       goal "Claim a planned work item for one session, recording who claimed it and when"
@@ -1381,7 +1382,7 @@ Hecks.bluebook "Tickets" do
       reference_to Work
       attribute :claimed_by, Claimant, sets: true
       attribute :claimed_at, ClaimedAt, sets: true
-      attribute :area,       list_of(Word), optional: true
+      attribute :area,       list_of(Word), optional: true, sets: true
       attribute :budget_minutes, Minutes, optional: true, sets: true
 
       given("a claim names its claimant") { !claimed_by.value.to_s.empty? }

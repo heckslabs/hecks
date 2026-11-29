@@ -23,8 +23,11 @@ RSpec.describe "A yield keeps the item's area" do
     cli_text("work.rescope!", "to=w/y", "area=#{AREA}")
   end
 
+  def item_area = row["area"].first
+
   def start_it
-    cli_text("work.start!", "to=w/y", "claimed_by.value=session-a", "claimed_at.value=2026-11-03T09:00:00Z")
+    cli_text("work.start!", "to=w/y", "claimed_by.value=session-a", "claimed_at.value=2026-11-03T09:00:00Z",
+             "area.value=#{item_area}")
   end
 
   it "keeps a rescoped item's area through a start" do
@@ -34,7 +37,7 @@ RSpec.describe "A yield keeps the item's area" do
     expect(row["area"].to_s).to include(AREA)
   end
 
-  it "keeps a rescoped item's area through a yield", :aggregate_failures do
+  it "keeps a rescoped item's area through a yield and a restart", :aggregate_failures do
     rescoped_item
     start_it
     cli_text("work.yield!", "to=w/y", "reason.value=area taken")
