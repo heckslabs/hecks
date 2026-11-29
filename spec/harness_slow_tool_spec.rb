@@ -15,6 +15,13 @@ module HarnessSlowToolWorld
     Hecks::Harness::Run.new(launch: launch, tick_ms: tick_ms).tap { |run| run.open("worker", "You are the worker.") }
   end
 
+  # Closes a run after a stall: the child it stalled on is stopped, which takes it a few seconds.
+  def self.closed(run)
+    run&.close
+  rescue Hecks::Harness::Run::Stalled
+    nil
+  end
+
   def self.ended?(tells) = tells.any? { |tell| tell["tell"] == "turn_ended" }
 end
 
@@ -36,20 +43,20 @@ RSpec.describe "A harness run and a session whose tool runs long", :io do
     run = HarnessSlowToolWorld.run_of("silent_session")
     expect { run.pump { false } }.to raise_error(Hecks::Harness::Run::Stalled, /worker/)
   ensure
-    run&.close
+    HarnessSlowToolWorld.closed(run)
   end
 
   it "ends the run naming the silent session though the supervisor's clock keeps ticking" do
     run = HarnessSlowToolWorld.run_of("silent_session", tick_ms: 100)
     expect { run.pump { false } }.to raise_error(Hecks::Harness::Run::Stalled, /worker/)
   ensure
-    run&.close
+    HarnessSlowToolWorld.closed(run)
   end
 
   it "ends the run when no session is working and no tell comes" do
     run = Hecks::Harness::Run.new(launch: ->(_) { {} })
     expect { run.pump { false } }.to raise_error(Hecks::Harness::Run::Stalled, /no tell/)
   ensure
-    run&.close
+    HarnessSlowToolWorld.closed(run)
   end
 end
