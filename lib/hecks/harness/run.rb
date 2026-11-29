@@ -122,7 +122,7 @@ module Hecks
       end
 
       def check_working(tell)
-        silent = @working.silent_past(WORK_SECONDS)
+        silent = @working.silent_past(WORK_SECONDS)&.tap { |name| @working.forget(name) }
         raise Stalled, "session #{silent} said nothing in #{WORK_SECONDS} s" if silent
         raise Stalled, "no tell in #{TELL_SECONDS} s" unless tell || @working.any?
       end

@@ -2,4 +2,4 @@
 {"expect":"user","contains":"You are"}
 {"emit":{"type":"system","subtype":"init","session_id":"replay-slow","tools":["mcp__hecks__send_message"],"mcp_servers":[{"name":"hecks","status":"connected"}]}}
 {"emit":{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Running the slow tool."}]}},"after_ms":50}
-{"emit":{"type":"result","subtype":"success","is_error":false,"result":"The slow tool finished."}, "after_ms":1500}
+{"emit":{"type":"result","subtype":"success","is_error":false,"result":"The slow tool finished."}, "after_ms":800}
