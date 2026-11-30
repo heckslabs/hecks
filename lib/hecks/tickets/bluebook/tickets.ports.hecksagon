@@ -82,6 +82,17 @@ end
     end
   end
 
+  # The outcome of an epic with a dated note appended, which joins text as a bluebook rule cannot.
+  Tickets::Epic.port "EpicNotes" do
+    asks "ComposeEpicNote", to: Epic do
+      attribute :epic, EpicKey
+      attribute :note, EpicNoteText
+      attribute :dated, EpicNoteText
+      answers "EpicNoteComposed"
+      refuses "EpicNoteRefused"
+    end
+  end
+
   # The pomodoros a finished work item's runs spent: every AgentRun that names it, from its start to
   # its SessionFinished, in 25-minute rounds rounded up. A rule has no ceiling or event times, so the
   # port reads them. An item no run names spent none.
