@@ -1,0 +1,11 @@
+# The Storehouse MCP door, bound to Memory so it boots standing alone. Every command declares a
+# role, so the role check needs Governance. Ports for the git and GitHub verbs and for the
+# warm-domain store are not declared yet (NOT YET BUILT).
+Hecks.hecksagon "StorehouseMcp" do
+  attaches "Governance"
+  persisted_by "Memory"
+end
+
+Hecks.hecksagon "Governance" do
+  persisted_by "Memory"
+end
