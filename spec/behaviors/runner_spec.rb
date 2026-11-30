@@ -82,7 +82,7 @@ RSpec.describe Hecks::Behaviors do
     it "fails an unknown expect field, naming the five valid keys", :aggregate_failures do
       run = runs.fetch("an unknown expect field fails, naming the five valid keys")
       expect(run.status).to eq(:fail)
-      expect(run.message).to include("ok:, refused:, emits:, count:")
+      expect(run.message).to include("ok:, refused:, emits:, emits_including:, count:")
     end
 
     it "accepts both the bare and the wrapped value-object spelling" do
@@ -107,9 +107,9 @@ RSpec.describe Hecks::Behaviors do
     it "sweeps every .behaviors file under a directory and reports how many it found", :aggregate_failures do
       sweep = described_class.run_all(File.expand_path("fixtures", __dir__))
 
-      expect(sweep.files_swept).to eq(9)
-      expect(sweep.summary[:parse_errors]).to eq(6) # no_vision, no_loads, no_op,
-      # no_expect, count_on_command, emits_on_query
+      expect(sweep.files_swept).to eq(10)
+      expect(sweep.summary[:parse_errors]).to eq(7) # no_vision, no_loads, no_op,
+      # no_expect, count_on_command, emits_on_query, emits_including_on_query
     end
   end
 end

@@ -8,7 +8,7 @@ module Hecks
         #
         # @param test [Behaviors::TestCase] the test case to check
         # @return [Boolean] true if `test.expect` has any key besides `ok`, `refused`,
-        #   `emits` or `count`
+        #   `emits`, `emits_including` or `count`
         def field_expectations?(test)
           test.expect.keys.any? { |key| !SPECIAL_KEYS.include?(key) }
         end
@@ -54,6 +54,33 @@ module Hecks
           return if actual == expected
 
           fail_result(test, "expected emits: #{expected.inspect}, got #{actual.inspect}")
+        end
+
+        # Checks `expect emits_including:` against the events a dispatch appended to the log: the
+        # listed names must appear among them in that order, with any others before, between or
+        # after them.
+        #
+        # @param before [Integer] the event log's length before the dispatch
+        # @return [Result, nil] a `fail_result` when a listed name is missing or out of order;
+        #   nil otherwise
+        def unexpected_emits_including(test, runtime, before)
+          expected = test.expect[:emits_including]
+          return unless expected
+
+          actual = runtime.events[before..].map(&:name)
+          return if in_order_among?(expected, actual)
+
+          fail_result(test, "expected emits_including: #{expected.inspect}, got #{actual.inspect}")
+        end
+
+        # @return [Boolean] whether every name in `expected` appears in `actual`, in the same order
+        def in_order_among?(expected, actual)
+          from = 0
+          expected.all? do |name|
+            found = actual[from..].index(name)
+            from += found + 1 if found
+            found
+          end
         end
 
         # Checks `expect count:` against what a query returned.
@@ -110,8 +137,8 @@ module Hecks
         def field_failure(test, state, key, expected)
           unless state.key?(key) || state.key?(key.to_s)
             return fail_result(test, "expect #{key}: names no field on the tested aggregate — " \
-                                     "valid expect keys are ok:, refused:, emits:, count: (queries only), " \
-                                     "or a real field name")
+                                     "valid expect keys are ok:, refused:, emits:, emits_including:, " \
+                                     "count: (queries only), or a real field name")
           end
 
           actual = normalize(state.key?(key) ? state[key] : state[key.to_s])

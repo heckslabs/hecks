@@ -1,0 +1,10 @@
+# `emits_including:` is never read by run_query; build-time validation refuses it.
+Hecks.behaviors "EmitsIncludingOnQuery" do
+  vision "emits_including: on a query is meaningless and should refuse to build."
+  loads "../../../examples/pizzas/bluebook/pizzas.bluebook", "../../../examples/pizzas/pizzas_behaviors.hecksagon"
+
+  test "emits_including from a query" do
+    tests "Available", on: "Order", kind: :query
+    expect emits_including: ["Whatever"]
+  end
+end

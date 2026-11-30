@@ -68,6 +68,7 @@ These, and only these:
 | `ok: true` | the dispatch or query succeeded |
 | `refused: "substring"` | the dispatch or query refused, with a message containing this text |
 | `emits: [ordered, exact]` | exactly these event names, in this order |
+| `emits_including: [ordered]` | these event names appear among those emitted, in this order; others may come before, between or after them (commands only) |
 | `count: N` | a query returned this many rows (queries only) |
 | `<field>: value` | an aggregate-level field equals this, value-object-aware — bare (`kind: "bishop"`) and wrapped (`kind: { value: "bishop" }`) both compare equal |
 
@@ -88,6 +89,11 @@ immediate event — there is no `kind: :cascade` in this DSL because a
 cascade is not a special case here, it is simply on, always. A domain
 where moving a piece triggers a policy that advances the game's own ply
 is exactly the case `emits:` is written to see through.
+
+When the cascade is long and only part of it is the point of the example, `emits_including:`
+names that part and lets the rest of the cascade run around it: a run's Finish scenario writes
+`expect emits_including: ["SessionFinished"]` while the roll, reap and tidy policies it sets off
+emit their own events before and after.
 
 ## Refusals
 
