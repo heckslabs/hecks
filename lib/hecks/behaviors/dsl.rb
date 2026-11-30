@@ -98,11 +98,13 @@ module Hecks
         return expect_empty_problem if @expect.empty?
         return ": `expect count:` only applies to queries — a command has no row count to check" if misplaced?(:command, :count)
 
-        ": `expect emits:` only applies to commands — a query never dispatches, so it never emits" if misplaced?(:query, :emits)
+        emits_key = %i[emits emits_including].find { |key| misplaced?(:query, key) }
+        ": `expect #{emits_key}:` only applies to commands — a query never dispatches, so it never emits" if emits_key
       end
 
       def expect_empty_problem
-        " has no `expect` — say what this example proves (ok:, refused:, emits:, count:, or a field name)"
+        " has no `expect` — say what this example proves " \
+          "(ok:, refused:, emits:, emits_including:, count:, or a field name)"
       end
 
       # @return [Boolean] whether the test is of `kind` and expects `key`, which only the other

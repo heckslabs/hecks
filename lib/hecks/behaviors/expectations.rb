@@ -24,7 +24,7 @@ module Hecks
       # What refuses the tested step: a domain refusal, or the kernel's refusal of a dispatch,
       # which names no class yet and is matched by its text.
       TESTED_REFUSALS = (REFUSAL_CLASSES + [Hecks::Runtime::KernelDispatcher::Refused]).freeze
-      SPECIAL_KEYS = %i[ok refused emits count].freeze
+      SPECIAL_KEYS = %i[ok refused emits emits_including count].freeze
 
       # The outcome of one test case. `adapter` names the stand-ins its variant picked, when the
       # suite runs once per adapter; nil otherwise.
@@ -129,7 +129,8 @@ module Hecks
       def run_command(test, runtime, verb)
         before = runtime.events.length
         result = as_role(test.role) { dispatch_command(runtime, verb, test.input) }
-        failure = refused_but_succeeded(test, "dispatch") || unexpected_emits(test, runtime, before)
+        failure = refused_but_succeeded(test, "dispatch") || unexpected_emits(test, runtime, before) ||
+                  unexpected_emits_including(test, runtime, before)
         return failure if failure
 
         check_ok(test) || check_fields(test, settled_state(runtime, verb, result)) || pass_result(test)
