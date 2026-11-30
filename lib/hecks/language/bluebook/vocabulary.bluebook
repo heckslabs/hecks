@@ -757,6 +757,7 @@ Hecks.bluebook "Bluebook" do
       attribute :blocked, String
       attribute :runs_in, String
       attribute :attests, String
+      attribute :needs, String
 
       member name: "rspec", id: "rspec",
              title: "rspec (parallel)",
@@ -794,7 +795,7 @@ Hecks.bluebook "Bluebook" do
              argv: "bundle exec exe/hecks conformance_run.measure_doc_coverage! --wait",
              script: "",
              blocked: "the language ships something undocumented; write the missing sections and examples."
-      member name: "rubocop", id: "rubocop", attests: "yes",
+      member name: "rubocop", id: "rubocop", needs: ".rubocop.yml", attests: "yes",
              title: "rubocop, the static style and correctness gate",
              argv: "bundle exec rubocop -c .rubocop.yml",
              script: "",
@@ -804,12 +805,12 @@ Hecks.bluebook "Bluebook" do
              argv: "bundle exec exe/hecks regeneration_run.regenerate_corpus! --check --wait",
              script: "",
              blocked: "regenerating hits a diff. The whole generated tree is committed, so run `hecks regeneration_run.regenerate_corpus! --confirm` and commit what it changed."
-      member name: "comment_style", id: "comment_style",
+      member name: "comment_style", id: "comment_style", needs: "docs/COMMENT_STYLE_GUIDE.md",
              title: "comment style, every comment under lib/hecks and spec against docs/COMMENT_STYLE_GUIDE.md",
              argv: "bundle exec exe/hecks style_run.check_comments! paths=lib/hecks,spec --wait",
              script: "",
              blocked: "a comment breaks the style guide, such as a line past 100 characters; `hecks StyleRun.fix_comments!` rewrites the mechanical ones, and the rest are shortened by hand. CI runs this same check."
-      member name: "comment_blocks", id: "comment_blocks",
+      member name: "comment_blocks", id: "comment_blocks", needs: "docs/COMMENT_STYLE_GUIDE.md",
              title: "comment blocks, no run of comment lines past ADR 0075's cap",
              argv: "bundle exec exe/hecks style_run.check_comments! paths=lib,spec,examples only=long_block --wait",
              script: "",
@@ -824,7 +825,7 @@ Hecks.bluebook "Bluebook" do
              argv: "bundle exec exe/hecks conformance_run.check_command_names! --wait",
              script: "",
              blocked: "a file invokes a launcher name the launcher no longer accepts (a renamed command, or a write without its !), so what runs it runs nothing. The failure names each file:line and the nearest valid name. Mark an invocation that is shown and not run with `dead-name-check: skip` on its line or the one before, a fence with `skip`, `historical` or `illustrative` after its language, or a whole page with `dead-name-check: skip-file` in its first lines."
-      member name: "remedy_names", id: "remedy_names",
+      member name: "remedy_names", id: "remedy_names", needs: "spec/remedy_names_spec.rb",
              title: "remedy names, every command a Ruby refusal or a Rust host refusal names as its remedy resolves",
              argv: "bundle exec rspec spec/remedy_names_spec.rb",
              script: "",
@@ -834,17 +835,17 @@ Hecks.bluebook "Bluebook" do
              argv: "bundle exec exe/hecks conformance_run.check_workflow_pagination! --wait",
              script: "",
              blocked: "a workflow step counts or waits for the items of a list call (artifacts, runs, jobs, issues, releases, pulls, commits) and reads only the first 30. Add --paginate and count the lines it prints, or filter the path with ?name=."
-      member name: "secret_output", id: "secret_output",
+      member name: "secret_output", id: "secret_output", needs: "spec/secret_output_spec.rb",
              title: "secret output, no value a world hands an adapter as a secret reaches what a launcher prints",
              argv: "bundle exec rspec spec/secret_output_spec.rb",
              script: "",
              blocked: "a declared secret, or a database URL's password, reached a refusal, a note or a result. Hold it through `Hecks::Secrets` where the world hands it over, and print through a guarded stream."
-      member name: "adapter_words", id: "adapter_words",
+      member name: "adapter_words", id: "adapter_words", needs: "spec/adapter_words_spec.rb",
              title: "adapter words, no domain name equal to a technology word the adapters are named for",
              argv: "bundle exec rspec spec/adapter_words_spec.rb",
              script: "",
              blocked: "a domain name (a module, aggregate, command or query) equals a technology word listed in lib/hecks/hecks/adapter_words.json. The failure names each one; rename the domain name, not the adapter."
-      member name: "io_spec_list", id: "io_spec_list",
+      member name: "io_spec_list", id: "io_spec_list", needs: ".github/postgres_io_spec_files.txt",
              title: "io spec list, the committed Postgres io file list names every spec file a --tag io dry run selects",
              argv: "",
              script: "# The exclude pattern is read from the workflow whose job checks the list, never copied here.\n# A tree whose spec files all match origin/main cannot have moved the list, so it is skipped.\nbase=\"$(git merge-base HEAD origin/main 2>/dev/null || true)\"\nif [ -n \"$base\" ] && [ -z \"$(git diff --name-only \"$base\" -- 'spec/*_spec.rb'; git ls-files --others --exclude-standard -- 'spec/*_spec.rb')\" ]; then\n  echo \"no spec file differs from origin/main: skipped\"\n  exit 0\nfi\npattern=\"$(sed -n \"s/^  IO_PARALLEL_EXCLUDE_PATTERN: '\\(.*\\)'\\$/\\1/p\" .github/workflows/ci-postgres-io-parallel.yml)\"\ntest -n \"$pattern\" || { echo \"IO_PARALLEL_EXCLUDE_PATTERN is not set in ci-postgres-io-parallel.yml\" >&2; exit 1; }\nbundle exec exe/hecks test_suite_run.list_io_parallel_specs exclude=\"$pattern\" check=.github/postgres_io_spec_files.txt --wait\n",
@@ -938,7 +939,7 @@ Hecks.bluebook "Bluebook" do
              argv: "",
              script: "bundle exec exe/hecks language_run.project_vocabulary! --confirm --wait\nbundle exec exe/hecks language_run.project_reserved_names! --confirm --wait\ngit diff --exit-code -- lib/hecks/vocabulary.rb rust/codegen/src/reserved_names.rs rust/build/src/reserved_names.rs\n",
              blocked: "a generated vocabulary file is stale; the check rewrote it, so commit the result."
-      member name: "tools_doc", id: "tools_doc",
+      member name: "tools_doc", id: "tools_doc", needs: "docs/tools.md",
              title: "tools doc, docs/tools.md must match the RetiredScript rows",
              argv: "bundle exec exe/hecks regeneration_run.project_tools_doc! check.value=true --wait",
              script: "",

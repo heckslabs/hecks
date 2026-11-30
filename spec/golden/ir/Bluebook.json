@@ -34691,6 +34691,16 @@
               "pattern": null,
               "relationship": null,
               "type": "String"
+            },
+            {
+              "admits": null,
+              "default": null,
+              "list": false,
+              "name": "needs",
+              "optional": false,
+              "pattern": null,
+              "relationship": null,
+              "type": "String"
             }
           ],
           "closed_set": true,
@@ -34906,6 +34916,10 @@
                 "rubocop"
               ],
               [
+                "needs",
+                ".rubocop.yml"
+              ],
+              [
                 "attests",
                 "yes"
               ],
@@ -34962,6 +34976,10 @@
                 "comment_style"
               ],
               [
+                "needs",
+                "docs/COMMENT_STYLE_GUIDE.md"
+              ],
+              [
                 "title",
                 "comment style, every comment under lib/hecks and spec against docs/COMMENT_STYLE_GUIDE.md"
               ],
@@ -34986,6 +35004,10 @@
               [
                 "id",
                 "comment_blocks"
+              ],
+              [
+                "needs",
+                "docs/COMMENT_STYLE_GUIDE.md"
               ],
               [
                 "title",
@@ -35066,6 +35088,10 @@
                 "remedy_names"
               ],
               [
+                "needs",
+                "spec/remedy_names_spec.rb"
+              ],
+              [
                 "title",
                 "remedy names, every command a Ruby refusal or a Rust host refusal names as its remedy resolves"
               ],
@@ -35118,6 +35144,10 @@
                 "secret_output"
               ],
               [
+                "needs",
+                "spec/secret_output_spec.rb"
+              ],
+              [
                 "title",
                 "secret output, no value a world hands an adapter as a secret reaches what a launcher prints"
               ],
@@ -35144,6 +35174,10 @@
                 "adapter_words"
               ],
               [
+                "needs",
+                "spec/adapter_words_spec.rb"
+              ],
+              [
                 "title",
                 "adapter words, no domain name equal to a technology word the adapters are named for"
               ],
@@ -35168,6 +35202,10 @@
               [
                 "id",
                 "io_spec_list"
+              ],
+              [
+                "needs",
+                ".github/postgres_io_spec_files.txt"
               ],
               [
                 "title",
@@ -35610,6 +35648,10 @@
               [
                 "id",
                 "tools_doc"
+              ],
+              [
+                "needs",
+                "docs/tools.md"
               ],
               [
                 "title",
