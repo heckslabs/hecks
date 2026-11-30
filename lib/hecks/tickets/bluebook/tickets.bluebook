@@ -432,6 +432,9 @@ Hecks.bluebook "Tickets" do
       invariant("an epic states its outcome") { !value.to_s.empty? }
     end
 
+    # A note's text or its day, as `Epic.Note` takes them.
+    value_object "EpicNoteText", String
+
     # How soon the epic is wanted, 1 to 9: the lower, the sooner. An epic nobody ranked has none.
     value_object "EpicTier" do
       attribute :value, Integer
@@ -715,6 +718,32 @@ Hecks.bluebook "Tickets" do
       given("a complete epic is not revised") { status != "complete" }
 
       emits "EpicRevised"
+    end
+
+    # A dated line added to an epic's outcome, which `Revise` would overwrite (the epic counterpart
+    # of `Work.Note`). A rule cannot join text, so the EpicNotes port composes the outcome and
+    # `Annotate` sets it. Like `Revise`, it refuses a complete epic.
+    command "Note" do
+      role "Maintainer"
+      goal "Append a dated note to an open epic's outcome, leaving its title and the rest of the outcome as they were"
+
+      reference_to Epic
+      attribute :note, EpicNoteText
+      attribute :dated, EpicNoteText
+
+      given("a complete epic is not noted") { status != "complete" }
+
+      emits "EpicNoteRequested"
+    end
+
+    command "Annotate" do
+      role "System"
+      goal "Replace an open epic's outcome with the one the EpicNotes port composed"
+
+      reference_to Epic
+      attribute :outcome, EpicOutcome, sets: true
+
+      emits "EpicNoted"
     end
 
     # The owner's hand: sets the tier and stamps when, so `Rerank` leaves it alone for `hold`
@@ -2048,6 +2077,17 @@ Hecks.bluebook "Tickets" do
   policy "ComposeNoteWhenNoteRequested" do
     on      "Work.WorkNoteRequested"
     ask     :compose_note, with: { work: :work, note: :note, dated: :dated }
+  end
+
+  policy "ComposeEpicNoteWhenNoteRequested" do
+    on      "Epic.EpicNoteRequested"
+    ask     :compose_epic_note, with: { epic: :epic, note: :note, dated: :dated }
+  end
+
+  policy "AnnotateEpicWhenNoteComposed" do
+    on      "Epic.EpicNoteComposed"
+    acts_as "System"
+    trigger Epic::Annotate, with: { epic: :epic, outcome: :outcome }
   end
 
   policy "AnnotateWorkWhenNoteComposed" do
