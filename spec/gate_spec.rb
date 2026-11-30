@@ -93,10 +93,10 @@ RSpec.describe "hecks gate" do
       end
     end
 
-    it "gives every check an id, a title, a command and what a red one means", :aggregate_failures do
+    it "gives every check an id, a title, a command, what it needs and what a red one means", :aggregate_failures do
       checks = shipped.values.flat_map { |stage| stage.fetch("checks") }
       expect(checks).not_to be_empty
-      expect(checks.map { |check| check.keys.sort }.uniq).to eq([%w[blocked id run title]])
+      expect(checks.map { |check| check.keys.sort }.uniq).to eq([%w[blocked id needs run title]])
     end
 
     it "names no check twice within a stage" do

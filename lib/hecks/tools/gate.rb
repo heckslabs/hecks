@@ -8,6 +8,7 @@ require_relative "../rust_build/gate_build"
 require_relative "stage_progress"
 require_relative "gate_memo/session"
 require_relative "gate_report"
+require_relative "gate_needs"
 
 module Hecks
   module Tools
@@ -46,7 +47,7 @@ module Hecks
       # @return [Hash] the check: a script runs as `sh -ec`, otherwise `argv` is the command's words
       def check(row)
         run = row["script"].empty? ? row["argv"].split : ["sh", "-ec", row["script"]]
-        row.slice("id", "title", "blocked").merge("run" => run)
+        row.slice("id", "title", "blocked").merge("run" => run, "needs" => row.fetch("needs", ""))
       end
 
       # @param words [String] `NAME=value` words
@@ -126,11 +127,15 @@ module Hecks
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         output, passed = run_one(check, env, root)
         progress.finish(check["id"], passed, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+        puts output if GateNeeds.missing(check, root)
         [output, passed]
       end
 
       # @return [Array(String, Boolean)] what the check printed, and whether it exited 0
       def run_one(check, env, root)
+        missing = GateNeeds.missing(check, root)
+        return ["skipped: #{root} has no #{missing}, so #{check["id"]} does not apply here", true] if missing
+
         count = workers(root)
         argv = check.fetch("run").map { |word| word.to_s.sub("{workers}", count.to_s) }
         output, status = RustBuild::GateBuild.capture(argv, child_env(env, count), root)
