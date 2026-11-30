@@ -1,0 +1,13 @@
+package hecks:adapters@0.1.0;
+
+/// An adapter that answers named actions on one port: each action takes a JSON object and
+/// answers a JSON value, or a reason it could not. It reads its key through `secrets`, reaches
+/// its provider through `http-out`, and waits between retries through `clock`. The action names
+/// and their fields are the adapter's own, listed in its `.adapter` file.
+world act-adapter {
+  import clock;
+  import secrets;
+  import http-out;
+  /// The JSON answer to `action` given `input` (a JSON object), or why not, never naming a key.
+  export act: func(action: string, input: string) -> result<string, string>;
+}

@@ -1,0 +1,25 @@
+# The Slack adapter as a Wasm component (world `act-adapter` in rust/host/wit/act.wit).
+# Built to lib/hecks/adapters/driven/slack/slack.wasm, beside the slack.adapter that runs it,
+# with its digest in slack.wasm.sha256, by
+# `exe/hecks Build.build_component! crate.value=rust/adapters/slack run.value=<key> --wait`;
+# the committed .wasm is that build's output.
+[package]
+name = "slack"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wit-bindgen = "0.46"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+
+[workspace]

@@ -1,0 +1,11 @@
+# Twilio text messages as a Wasm component (rust/adapters/twilio, world `act-adapter`). It
+# reaches only Twilio's REST API, with the account SID and auth token the host lends it; Twilio's
+# test credentials answer as Twilio would and send nothing.
+# Actions: send_sms {to, from, body}; check_account {}.
+Hecks.adapter "Twilio" do
+  port    "sms"
+  runs    "twilio.wasm"
+  secret  :TWILIO_ACCOUNT_SID
+  secret  :TWILIO_AUTH_TOKEN
+  imports :http_out, hosts: ["api.twilio.com"]
+end

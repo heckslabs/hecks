@@ -1,0 +1,9 @@
+# Slack as a Wasm component (rust/adapters/slack, world `act-adapter`). It posts as a bot the
+# workspace installed, reaching only Slack's Web API with the bot token the host lends it.
+# Actions: post_message {channel, text}; who_am_i {}.
+Hecks.adapter "Slack" do
+  port    "chat"
+  runs    "slack.wasm"
+  secret  :SLACK_BOT_TOKEN
+  imports :http_out, hosts: ["slack.com"]
+end

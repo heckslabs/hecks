@@ -7,6 +7,8 @@ pub use rust_host_core::{
     reference_transform, reference_validate, storage_shape, ui_schema, validation, wasm_runner,
 };
 
+#[cfg(test)]
+mod act_tests;
 pub mod api;
 pub mod auth;
 pub mod aws_lambda_invoker;

@@ -1,0 +1,10 @@
+# HubSpot CRM as a Wasm component (rust/adapters/hubspot, world `act-adapter`). It reaches only
+# HubSpot's API, with the private app token the host lends it.
+# Actions: list_contacts {limit?}; list_deals {limit?}; create_contact {email, firstname?,
+# lastname?}; who_am_i {}.
+Hecks.adapter "HubSpot" do
+  port    "crm"
+  runs    "hubspot.wasm"
+  secret  :HUBSPOT_ACCESS_TOKEN
+  imports :http_out, hosts: ["api.hubapi.com"]
+end
