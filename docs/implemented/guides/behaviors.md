@@ -91,15 +91,9 @@ where moving a piece triggers a policy that advances the game's own ply
 is exactly the case `emits:` is written to see through.
 
 When the cascade is long and only part of it is the point of the example, `emits_including:`
-names that part and lets the rest of the cascade run around it:
-
-```ruby skip
-test "Finish records a finished run's wrap-up" do
-  tests "Finish", on: "AgentRun"
-  input  run: { value: "evening" }, condition: { value: "done" }
-  expect emits_including: ["SessionFinished"]
-end
-```
+names that part and lets the rest of the cascade run around it: a run's Finish scenario writes
+`expect emits_including: ["SessionFinished"]` while the roll, reap and tidy policies it sets off
+emit their own events before and after.
 
 ## Refusals
 
