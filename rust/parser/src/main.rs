@@ -3,6 +3,7 @@
 
 mod build;
 mod canonical;
+mod check;
 mod closed;
 mod declared;
 mod diag;
@@ -64,6 +65,7 @@ impl From<diag::Diagnostic> for RunError {
 fn run(args: &[String]) -> Result<(), RunError> {
     match args.first().map(String::as_str) {
         Some("bluebook") => run_bluebook(&args[1..]),
+        Some("check") => run_check(&args[1..]),
         Some("render") => run_render(&args[1..]),
         Some("complete") => run_complete(&args[1..]),
         Some("format") => run_format(&args[1..]),
@@ -84,6 +86,27 @@ fn run(args: &[String]) -> Result<(), RunError> {
         None => Err(RunError::Usage(
             "hecks-parse <bluebook|closed|resolve|adapter|reply|world|coverage> ...".to_string(),
         )),
+    }
+}
+
+/// `check [--strict] [--root <checkout>] [--lib <lib/hecks>] <domain>…`: the model check, printed
+/// as `hecks model_check` prints it; exits 1 when an error-severity finding is left, or when a
+/// domain could not be read (`hecks model_check: <why>` on stderr).
+fn run_check(args: &[String]) -> Result<(), RunError> {
+    let options = check::parse_args(args).map_err(RunError::Usage)?;
+    match check::run(&options) {
+        Ok((report, clean)) => {
+            print!("{report}");
+            if clean {
+                Ok(())
+            } else {
+                Err(RunError::Refused)
+            }
+        }
+        Err(why) => {
+            eprintln!("hecks model_check: {why}");
+            Err(RunError::Refused)
+        }
     }
 }
 

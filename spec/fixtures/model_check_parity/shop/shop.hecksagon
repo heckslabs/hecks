@@ -1,0 +1,7 @@
+Hecks.hecksagon "Shop" do
+  subscribe "Billing.InvoiceRaised"
+end
+
+Hecks.hecksagon "Billing" do
+  subscribe "Shop.OrderPlaced"
+end

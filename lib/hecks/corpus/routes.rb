@@ -24,6 +24,10 @@ module Hecks
                 "its filename declares (bump_* / same_*)"),
       Route.new(%r{\Aspec/fixtures/model_check/}, :named_in, "spec/model_check_spec.rb", :each_file,
                 "domains broken on purpose; each must produce exactly the finding kinds it is built to trigger"),
+      Route.new(%r{\Aspec/fixtures/model_check_parity/}, :named_in, "spec/model_check_native_parity_spec.rb",
+                "fixtures/model_check_parity",
+                "domains broken on purpose so the Rust model check and the Ruby one are compared on the " \
+                "findings the corpus seldom reaches: persistence, roles, timeout rows and context maps"),
       Route.new(%r{\Aspec/fixtures/site/editor_bluebooks/domain/}, :named_in, "spec/site_cms_editor_bluebooks_spec.rb",
                 "site/editor_bluebooks",
                 "two bluebooks that both declare a Category, so the editor must tell them apart; one SQLite " \

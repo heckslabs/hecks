@@ -1,0 +1,6 @@
+Hecks.context_map "Tally" do
+  context "Tally"
+  context "Governance"
+
+  separate_ways "Tally", "Governance"
+end

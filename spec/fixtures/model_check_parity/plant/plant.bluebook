@@ -1,0 +1,91 @@
+Hecks.bluebook "Plant" do
+  vision "A probe of the model check's persistence, role, lifecycle and liveness findings."
+
+  aggregate "Bloom" do
+    description "One bloom."
+    attribute :name, BloomName
+    identified_by :name
+
+    value_object "BloomName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "StallKind" do
+      attribute :kind,      String
+      attribute :aggregate, String
+      attribute :state,     String
+      attribute :opens,     String
+      attribute :closes,    String
+
+      member kind: "budding", aggregate: "Plant::Bloom", state: "budding", opens: "Nothing", closes: "BloomOpened"
+      member kind: "ghost", aggregate: "Plant::Bloom", state: "ghost", opens: "BloomPlanted", closes: "BloomOpened"
+      member kind: "stray", aggregate: "Plant::Weed", state: "x", opens: "A", closes: "B"
+    end
+
+    lifecycle :status, default: "budding" do
+      transition "Open" => "open", from: "budding"
+      transition "Wilt" => "wilted", from: "open"
+      transition "Rest" => "resting", from: "open"
+      mark :reusable, "wilted"
+      mark :rests, "wilted"
+    end
+
+    command "Plant" do
+      role "Operator"
+      goal "Plant a bloom"
+      attribute :name, BloomName, sets: true
+      creates_or_acts
+      emits BloomPlanted
+    end
+
+    command "Open" do
+      role "Operator"
+      goal "Open it"
+      reference_to Bloom
+      emits BloomOpened
+    end
+
+    command "Wilt" do
+      role "Operator"
+      goal "Wilt it"
+      reference_to Bloom
+      emits BloomWilted
+    end
+
+    command "Rest" do
+      role "Operator"
+      goal "Rest it"
+      reference_to Bloom
+      emits BloomRested
+    end
+  end
+
+  aggregate "Pot" do
+    description "One pot."
+    attribute :name, PotName
+    identified_by :name
+
+    value_object "PotName" do
+      attribute :value, String, matches: :present
+    end
+
+    command "Fill" do
+      role "Operator"
+      goal "Fill a pot"
+      attribute :name, PotName, sets: true
+      emits PotFilled
+    end
+  end
+
+  policy "OpenWhenPlanted" do
+    on      "Bloom.BloomPlanted"
+    acts_as "Operator"
+    trigger Bloom::Open
+  end
+
+  policy "ReachAcross" do
+    on     "Pot.PotFilled"
+    across "Plant", expect_undelivered: true
+    trigger Bloom::Open
+  end
+end

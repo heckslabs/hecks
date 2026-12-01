@@ -1,0 +1,27 @@
+Hecks.bluebook "Shop" do
+  vision "A probe shop that bills across a boundary."
+  generic
+
+  aggregate "Order" do
+    description "One order."
+    attribute :number, OrderNumber
+    identified_by :number
+
+    value_object "OrderNumber" do
+      attribute :value, String, matches: :present
+    end
+
+    command "Place" do
+      role "Operator"
+      goal "Place an order"
+      attribute :number, OrderNumber, sets: true
+      emits OrderPlaced
+    end
+  end
+
+  policy "BillOnPlace" do
+    on      "Order.OrderPlaced"
+    across  "Billing"
+    trigger Invoice::Raise
+  end
+end

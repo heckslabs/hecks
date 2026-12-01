@@ -1,0 +1,21 @@
+Hecks.bluebook "Billing" do
+  vision "A probe billing context."
+  core
+
+  aggregate "Invoice" do
+    description "One invoice."
+    attribute :number, InvoiceNumber
+    identified_by :number
+
+    value_object "InvoiceNumber" do
+      attribute :value, String, matches: :present
+    end
+
+    command "Raise" do
+      role "Operator"
+      goal "Raise an invoice"
+      attribute :number, InvoiceNumber, sets: true
+      emits InvoiceRaised
+    end
+  end
+end

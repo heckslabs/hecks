@@ -3,6 +3,7 @@ require_relative "../bluebook/model_check"
 require_relative "model_check/sources"
 require_relative "model_check/timeout_rows"
 require_relative "model_check/examination"
+require_relative "model_check/native"
 
 module Hecks
   module Tools
@@ -44,7 +45,20 @@ module Hecks
         strict = !argv.delete("--strict").nil?
         argv.delete("--wait")
         options = Options.new(strict, known_profile(take_profile(argv)), root && File.join(root, "rust"))
+        natively(argv, options, root)
         finish(run_check(argv, options, program, root))
+      end
+
+      # Named domains are checked by the Rust check, which exits with its verdict; it returns
+      # only when the Rust check cannot answer, and the Ruby check runs.
+      #
+      # @api private
+      def natively(argv, options, root)
+        return if argv.empty?
+
+        words = [*("--strict" if options.strict), *(["--profile", options.profile.to_s] if options.profile), *argv]
+        verdict = Native.check(words, root: root)
+        exit(verdict ? 0 : 1) unless verdict.nil?
       end
 
       # @api private
