@@ -1,0 +1,20 @@
+Hecks.hecksagon "DynamicWiring" do
+  # The Checker boots a new wiring in a shadow and model_checks it; the Check command is answered
+  # clean or flagged. No adapter answers it until one is bound.
+  DynamicWiring::Rewire.port "Checker" do
+    asks "ShadowCheck", to: DynamicWiring do
+      attribute :rewire, RewireId
+      answers "ShadowChecked"
+      refuses "ShadowCheckUnavailable"
+    end
+  end
+
+  # The Drainer lets in-flight calls on the old adapter finish, or times them out, before a switch.
+  DynamicWiring::Rewire.port "Drainer" do
+    asks "DrainInFlight", to: DynamicWiring do
+      attribute :rewire, RewireId
+      answers "InFlightDrained"
+      refuses "DrainTimedOut"
+    end
+  end
+end
