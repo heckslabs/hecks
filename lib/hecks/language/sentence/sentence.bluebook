@@ -177,6 +177,7 @@ Hecks.bluebook "Sentence" do
       member id: "policy_tell",       context: "Policy",    pattern: "Then the {owner:words} is told to {command:words}",                  opens: ""
       member id: "policy_across",     context: "Policy",    pattern: "It crosses into the {domain:words} domain",                            opens: ""
       member id: "policy_undelivered", context: "Policy",   pattern: "It is expected to go undelivered",                                      opens: ""
+      member id: "policy_acts_as",    context: "Policy",    pattern: "It acts as {role:words}",                                               opens: ""
       member id: "with_same",         context: "Policy",    pattern: "With the {key:words}",                                                  opens: ""
       member id: "with_from",         context: "Policy",    pattern: "With the {key:words} from the {from:words}",                            opens: ""
       member id: "with_as",           context: "Policy",    pattern: "With the {key:words} as {value:rest}",                                  opens: ""

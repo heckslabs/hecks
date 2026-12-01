@@ -24,6 +24,8 @@ mod parse;
 #[allow(dead_code)]
 mod phrases;
 mod render_ruby;
+mod render_ruby_saga;
+mod round_trip;
 mod ruby_value;
 mod sentence;
 
@@ -65,6 +67,7 @@ fn run(args: &[String]) -> Result<(), RunError> {
         Some("render") => run_render(&args[1..]),
         Some("complete") => run_complete(&args[1..]),
         Some("format") => run_format(&args[1..]),
+        Some("roundtrip") => run_round_trip(&args[1..]),
         Some("examples") => run_examples(&args[1..]),
         Some("resolve") => run_resolve(&args[1..]),
         Some("adapter") => run_adapter(&args[1..]),
@@ -244,6 +247,28 @@ fn run_format(args: &[String]) -> Result<(), RunError> {
         .map_err(|why| RunError::Parse(diag::Diagnostic::new(first, 1, why)))?;
     print!("{text}");
     Ok(())
+}
+
+/// `hecks-parse roundtrip --bluebook <Name> <files...>`: writes the bluebook as sentences and in
+/// the Ruby form, reads each back, and reports whether the same IR came back; on a difference it
+/// names the construct and the phrase rows it points at. Fails when either leg does not hold.
+fn run_round_trip(args: &[String]) -> Result<(), RunError> {
+    let (declaration_name, loaded) = read_bluebook_args("roundtrip", args)?;
+    let bluebook = parse::declaration::parse_bluebook(&declaration_name, &loaded)?;
+    let sentences = round_trip::sentences_leg(&bluebook);
+    let ruby = round_trip::ruby_leg(&bluebook);
+    print!(
+        "{}",
+        round_trip::report(
+            &declaration_name,
+            &[("sentences", &sentences), ("ruby form", &ruby)]
+        )
+    );
+    if sentences.holds() && ruby.holds() {
+        Ok(())
+    } else {
+        Err(RunError::Refused)
+    }
 }
 
 /// `hecks-parse complete <file> --line N --col N`: prints, as JSON, the sentences an author may

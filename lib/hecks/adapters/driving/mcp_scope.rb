@@ -38,7 +38,7 @@ module Hecks
         # becomes, or flips a command from a preview to a change of state.
         DENIED_ARGUMENTS = %w[
           adapter answer artifact becomes bluebook brief claimed confirm expected force from gem_only header health_path host
-          live condition no_wait npm_local npm_only output path payload payload_file port prebuilt remote resolve row
+          live condition no_wait npm_local npm_only out output path payload payload_file port prebuilt remote resolve row
           rust_binary scheme setting stage_dir state_path stdio step url write
         ].freeze
 

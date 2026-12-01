@@ -214,6 +214,7 @@ The domain says the question (`check credit`) and which events can answer it. Wh
 wiring, so it lives in the hecksagon, and an event the outside announces is named with the
 aggregate it belongs to (`announced by an order`). A command's own events need no `by`.
 `Then Decline runs with the reason` passes the event's `reason` to the command.
+`It acts as system` names the role a policy runs its command as.
 
 ## Examples that run
 
@@ -316,6 +317,10 @@ and every `.behaviors` and `.examples` file under it runs.
 |---|---|
 | `hecks-parse format --bluebook Cms page.bluebook` | prints the file in the one canonical wording; works on a Ruby-form file too |
 | `hecks-parse render --bluebook Cms page.bluebook` | prints the Ruby-form text for the same bluebook |
+| `hecks-parse roundtrip --bluebook Cms page.bluebook` | writes the bluebook in both forms, reads each back, and names any construct that came back different |
+| `hecks language_run.project_sentences! path=page.bluebook [out=dir]` | `format` as a command: prints the sentences, or writes `<stem>.sentences.bluebook` into `out` |
+| `hecks language_run.project_bluebook! path=page.bluebook [out=dir]` | `render` as a command: prints the Ruby form, or writes `<stem>.rb.bluebook` into `out` |
+| `hecks language_run.check_sentence_round_trip! path=page.bluebook` | `roundtrip` as a command; refuses when either form does not come back the same |
 | `hecks-parse examples --bluebook Cms --examples page.examples page.bluebook` | prints the `.behaviors` text the examples run as |
 | `hecks-lsp` | squiggles at the column a sentence went wrong, and offers the sentences legal at the cursor |
 | `hecks language_run.project_phrase_table --confirm` | regenerates the parser's table of sentences from the `Sentence` bluebook |
@@ -337,6 +342,8 @@ A `.hecksagon` beside a bluebook written as sentences is refused by name. So are
 - in an example, a step that calls a port operation (`PaymentGateway.Receive`) or reads a query,
   because a step is a command run as a role.
 
-Anything the formatter cannot write is refused with the name of what it could not say, never
-dropped, so a bluebook that formats always reads back as the same thing. Comments are the one
-exception: the IR holds none, so a format drops them.
+Anything the formatter cannot write is refused with the name of what it could not say. A few
+things are still written without the words that carry them, and `roundtrip` names each: an
+aggregate's `created_by`, a command's `audience` and `creates_or_acts`, a bounded step's
+`clamp`, and a `Text` attribute, which reads back as `String`. Comments are not in the IR, so a
+format drops them.

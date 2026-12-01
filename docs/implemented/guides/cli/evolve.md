@@ -50,6 +50,9 @@ One change to the language's own tables, or one reading of where its words stand
 - `hecks LanguageRun.project_reserved_names! --confirm`: Project the Rust and Cargo reserved words into the codegen and build crates
 - `hecks LanguageRun.project_parser_table! --confirm`: Project the Rust parser's keyword table
 - `hecks LanguageRun.project_phrase_table! --confirm`: Project the Rust parser's sentence table from the Sentence bluebook's phrase rows
+- `hecks LanguageRun.project_bluebook! <path> [out=] --confirm`: Write the Ruby-form bluebook a sentence-form file declares, to stdout or into a folder
+- `hecks LanguageRun.project_sentences! <path> [out=] --confirm`: Write a bluebook of either form as the sentences the parser reads back, to stdout or into a folder
+- `hecks LanguageRun.check_sentence_round_trip! <path> --confirm`: Check that a bluebook written as sentences and in the Ruby form reads back to the same IR
 - `hecks LanguageRun.project_bootstrap_table! --confirm`: Project the DSL's bootstrap-window fallbacks from the keyword rows
 - `hecks LanguageRun.project_field_hints! --confirm`: Project the host's form-field hints
 - `hecks LanguageRun.project_expression_tables! [--stdout] --confirm`: Project the expression machinery's operator and normalisation tables
