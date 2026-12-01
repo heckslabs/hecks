@@ -1,0 +1,70 @@
+Hecks.behaviors "Overlay" do
+  vision "A checkout keeps its local overlays as copies of its source, a drifted copy is found and resolved, and a checkout boots only when none has drifted and its boot plan is current."
+
+  loads "overlay.bluebook", "overlay.hecksagon"
+
+  test "an overlay is laid as a real file, byte-identical to its source" do
+    tests "Lay", on: "Overlay"
+    input checkout: { value: "worktree-overlay" }, relative_path: { value: "lib/hecks/hecks/hecks.local.world" },
+          digest: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+          source_digest: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+          kind: { value: "real" }
+    expect emits: ["OverlayLaid"], status: "laid"
+  end
+
+  test "an overlay that is not byte-identical to its source is not laid" do
+    tests "Lay", on: "Overlay"
+    input checkout: { value: "worktree-overlay" }, relative_path: { value: "lib/hecks/hecks/hecks.local.world" },
+          digest: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+          source_digest: { value: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210" },
+          kind: { value: "real" }
+    expect refused: "byte-identical"
+  end
+
+  test "a symlink is not laid where a real file is required" do
+    tests "Lay", on: "Overlay"
+    input checkout: { value: "worktree-overlay" }, relative_path: { value: "lib/hecks/hecks/hecks.local.world" },
+          digest: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+          source_digest: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+          kind: { value: "symlink" }
+    expect refused: "real file"
+  end
+
+  test "a digest that differs from the source is recorded as drift" do
+    tests "Detect", on: "Drift"
+    input checkout: { value: "worktree-overlay" }, relative_path: { value: "lib/hecks/hecks/hecks.local.world" },
+          kind: { value: "digest" },
+          source_digest: { value: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210" },
+          checkout_digest: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }
+    expect emits: ["DriftDetected"], status: "open"
+  end
+
+  test "a drift is resolved by laying its overlay again" do
+    tests "Resolve", on: "Drift"
+    setup "Overlay::Drift.Detect", checkout: { value: "worktree-overlay" },
+          relative_path: { value: "lib/hecks/hecks/hecks.local.world" }, kind: { value: "missing" }
+    input checkout: { value: "worktree-overlay" }, relative_path: { value: "lib/hecks/hecks/hecks.local.world" },
+          resolution: { value: "laid" }
+    expect emits: ["DriftResolved"], status: "resolved"
+  end
+
+  test "a checkout with an unresolved drift is not booted" do
+    tests "Boot", on: "BootPlan"
+    setup "Overlay::BootPlan.Rebuild", checkout: { value: "worktree-overlay" },
+          digest: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }
+    input checkout: { value: "worktree-overlay" },
+          current: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+          unresolved: { value: 1 }
+    expect refused: "drifted"
+  end
+
+  test "a stale boot plan is not booted" do
+    tests "Boot", on: "BootPlan"
+    setup "Overlay::BootPlan.Rebuild", checkout: { value: "worktree-overlay" },
+          digest: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }
+    input checkout: { value: "worktree-overlay" },
+          current: { value: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210" },
+          unresolved: { value: 0 }
+    expect refused: "stale"
+  end
+end

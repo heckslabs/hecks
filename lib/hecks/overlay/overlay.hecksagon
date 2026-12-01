@@ -1,0 +1,55 @@
+# The Overlay domain, bound so it boots standing alone. Its records are held in Memory. The files
+# themselves are read and written outside the bluebook, through the Reader and Filer ports below,
+# which the checkout's launcher supplies; no adapter for either is built yet.
+Hecks.hecksagon "Overlay" do
+  attaches "Governance"
+  persisted_by "Memory"
+
+  # The reader: what a checkout's overlay holds, read beside its source's. It reads only.
+  Overlay::Drift.port "Reader" do
+    asks "Detect", to: Drift do
+      attribute :checkout,        CheckoutName
+      attribute :relative_path,   RelativePath
+      attribute :kind,            DriftKind
+      attribute :source_digest,   Digest, optional: true
+      attribute :checkout_digest, Digest, optional: true
+      answers "DriftDetected"
+      refuses "DriftUnreadable"
+    end
+  end
+
+  # The filer: overlay files are written, rewritten and removed here, as real files.
+  Overlay::Overlay.port "Filer" do
+    asks "Lay", to: Overlay do
+      attribute :checkout,      CheckoutName
+      attribute :relative_path, RelativePath
+      attribute :base,          RelativePath, optional: true
+      attribute :commit,        Commit,       optional: true
+      attribute :digest,        Digest
+      attribute :source_digest, Digest
+      attribute :kind,          FileKind
+      answers "OverlayLaid"
+      refuses "OverlayRefused"
+    end
+
+    asks "Refresh", to: Overlay do
+      attribute :checkout,      CheckoutName
+      attribute :relative_path, RelativePath
+      attribute :digest,        Digest
+      attribute :source_digest, Digest
+      answers "OverlayRefreshed"
+      refuses "OverlayRefused"
+    end
+
+    asks "Remove", to: Overlay do
+      attribute :checkout,      CheckoutName
+      attribute :relative_path, RelativePath
+      answers "OverlayRemoved"
+      refuses "OverlayRefused"
+    end
+  end
+end
+
+Hecks.hecksagon "Governance" do
+  persisted_by "Memory"
+end
