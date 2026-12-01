@@ -28,7 +28,7 @@ Hecks.behaviors "StorehouseMcp" do
   test "a gap that is not one of the five kinds is not opened" do
     tests "Open", on: "DoorGap"
     input gap: { value: "gap-2" }, kind: { value: "slow" }, call: { value: "c-4" }
-    expect refused: "kind"
+    expect refused: "GapKind"
   end
 
   test "a repeated gap is not proposed as a fix before its second sighting" do
