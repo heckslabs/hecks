@@ -21,7 +21,8 @@ RSpec.describe "the sprint's sized and spent pomodoros" do
 
   before do
     Hecks::Runtime::AdapterLookup.standing_in(->(_port, _asked) { Hecks::Adapters::WorkAreas.new(registry: hecks.registry) }) do
-      hecks.dispatch_flat("Tickets::Sprint.Open", sprint: { value: sprint }, goal: { value: "g" })
+      hecks.dispatch_flat("Tickets::Sprint.Open", sprint: { value: sprint }, goal: { value: "g" },
+                                                  starts: { value: sprint }, ends: { value: sprint })
       plan("a", 3)
       plan("b", 2)
     end

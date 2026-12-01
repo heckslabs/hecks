@@ -512,29 +512,49 @@ Hecks.behaviors "Tickets" do
     expect refused: "a done work item joins no epic"
   end
 
-  test "Open starts a sprint open, one per day" do
+  test "Open starts a sprint open under its own key, over a range of days" do
     tests "Open", on: "Sprint"
-    input sprint: { value: "2026-11-23" }, goal: { value: "Land the sprint aggregate" }
-    expect status: "open"
+    input sprint: { value: "2026-w49" }, goal: { value: "Land the sprint aggregate" },
+          starts: { value: "2026-11-30" }, ends: { value: "2026-12-04" }
+    expect status: "open", starts: { value: "2026-11-30" }, ends: { value: "2026-12-04" }
   end
 
-  test "Open refuses a second sprint for the same day" do
+  test "Open keeps a day a valid sprint key" do
     tests "Open", on: "Sprint"
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "First" }
-    input  sprint: { value: "2026-11-23" }, goal: { value: "Second" }
+    input sprint: { value: "2026-11-23" }, goal: { value: "One day's sprint" },
+          starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
+    expect status: "open", sprint: { value: "2026-11-23" }
+  end
+
+  test "Open refuses a second sprint under the same key" do
+    tests "Open", on: "Sprint"
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-w49" }, goal: { value: "First" }, starts: { value: "2026-11-30" }, ends: { value: "2026-12-04" }
+    input  sprint: { value: "2026-w49" }, goal: { value: "Second" }, starts: { value: "2026-12-07" }, ends: { value: "2026-12-11" }
     expect refused: "Sprint"
   end
 
-  test "Open refuses a sprint named by something other than a day" do
+  test "Open refuses a sprint key that is not one word" do
     tests "Open", on: "Sprint"
-    input sprint: { value: "monday" }, goal: { value: "A goal" }
+    input sprint: { value: "week one" }, goal: { value: "A goal" }, starts: { value: "2026-11-30" }, ends: { value: "2026-12-04" }
+    expect refused: "SprintKey"
+  end
+
+  test "Open refuses a start that is not a day" do
+    tests "Open", on: "Sprint"
+    input sprint: { value: "2026-w49" }, goal: { value: "A goal" }, starts: { value: "monday" }, ends: { value: "2026-12-04" }
     expect refused: "SprintDay"
+  end
+
+  test "Open refuses a sprint that ends before it starts" do
+    tests "Open", on: "Sprint"
+    input sprint: { value: "2026-w49" }, goal: { value: "A goal" }, starts: { value: "2026-12-04" }, ends: { value: "2026-11-30" }
+    expect refused: "a sprint ends no earlier than it starts"
   end
 
   test "Schedule puts a work item in a sprint" do
     tests "Schedule", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "s1" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     input  work: { value: "s1" }, into: "2026-11-23"
     expect status: "planned"
   end
@@ -542,8 +562,8 @@ Hecks.behaviors "Tickets" do
   test "Schedule refuses a work item already in a sprint" do
     tests "Schedule", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "s2" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-24" }, goal: { value: "Another" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-24" }, goal: { value: "Another" }, starts: { value: "2026-11-24" }, ends: { value: "2026-11-24" }
     setup  "Tickets::Work.Schedule", work: { value: "s2" }, into: "2026-11-23"
     input  work: { value: "s2" }, into: "2026-11-24"
     expect refused: "a work item in an open sprint joins no other"
@@ -559,7 +579,7 @@ Hecks.behaviors "Tickets" do
   test "Schedule refuses a done work item" do
     tests "Schedule", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "r0" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     setup  "Tickets::Work.Close", work: { value: "r0" }, no_change: { value: "a verify" }
     input  work: { value: "r0" }, into: "2026-11-23"
     expect refused: "a done work item is not scheduled"
@@ -568,7 +588,7 @@ Hecks.behaviors "Tickets" do
   test "Schedule records the work item as planned for the sprint" do
     tests "Schedule", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "p1" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     input  work: { value: "p1" }, into: "2026-11-23"
     expect sprint_planned: true
   end
@@ -576,7 +596,7 @@ Hecks.behaviors "Tickets" do
   test "Unschedule keeps the work item recorded as planned" do
     tests "Unschedule", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "p2" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     setup  "Tickets::Work.Schedule", work: { value: "p2" }, into: "2026-11-23"
     input  work: { value: "p2" }
     expect sprint: "", sprint_planned: true
@@ -585,7 +605,7 @@ Hecks.behaviors "Tickets" do
   test "Record leaves a done work item not recorded as planned" do
     tests "Record", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "p3" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     setup  "Tickets::Work.Close", work: { value: "p3" }, no_change: { value: "a verify" }
     input  work: { value: "p3" }, into: "2026-11-23"
     expect status: "done", sprint_planned: nil
@@ -594,7 +614,7 @@ Hecks.behaviors "Tickets" do
   test "Record puts a done work item in a sprint" do
     tests "Record", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "r1" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     setup  "Tickets::Work.Close", work: { value: "r1" }, no_change: { value: "a verify" }
     input  work: { value: "r1" }, into: "2026-11-23"
     expect status: "done", sprint: "2026-11-23"
@@ -603,7 +623,7 @@ Hecks.behaviors "Tickets" do
   test "Record refuses a work item not done" do
     tests "Record", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "r2" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     input  work: { value: "r2" }, into: "2026-11-23"
     expect refused: "a work item not done is not recorded"
   end
@@ -611,8 +631,8 @@ Hecks.behaviors "Tickets" do
   test "Record refuses a done work item already in a sprint" do
     tests "Record", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "r3" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-24" }, goal: { value: "Another" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-24" }, goal: { value: "Another" }, starts: { value: "2026-11-24" }, ends: { value: "2026-11-24" }
     setup  "Tickets::Work.Close", work: { value: "r3" }, no_change: { value: "a verify" }
     setup  "Tickets::Work.Record", work: { value: "r3" }, into: "2026-11-23"
     input  work: { value: "r3" }, into: "2026-11-24"
@@ -622,7 +642,7 @@ Hecks.behaviors "Tickets" do
   test "Record into a closed sprint leaves the work item in none" do
     tests "Record", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "r4" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     setup  "Tickets::Sprint.Close", sprint: "2026-11-23"
     setup  "Tickets::Work.Close", work: { value: "r4" }, no_change: { value: "a verify" }
     input  work: { value: "r4" }, into: "2026-11-23"
@@ -631,7 +651,7 @@ Hecks.behaviors "Tickets" do
 
   test "Close ends a sprint" do
     tests "Close", on: "Sprint"
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     input  sprint: "2026-11-23"
     expect status: "closed"
   end
@@ -639,7 +659,7 @@ Hecks.behaviors "Tickets" do
   test "Unschedule frees a done work item from its sprint" do
     tests "Unschedule", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "s4" }, title: { value: "An item" }
-    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }
+    setup  "Tickets::Sprint.Open", sprint: { value: "2026-11-23" }, goal: { value: "A goal" }, starts: { value: "2026-11-23" }, ends: { value: "2026-11-23" }
     setup  "Tickets::Work.Schedule", work: { value: "s4" }, into: "2026-11-23"
     setup  "Tickets::Work.Close", work: { value: "s4" }, no_change: { value: "a verify" }
     input  work: { value: "s4" }
