@@ -1,0 +1,6 @@
+Hecks.hecksagon "Market" do
+  translates "TakeOrder" do
+    on      "Order.OrderPlaced"
+    trigger Invoice::Raise
+  end
+end
