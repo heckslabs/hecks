@@ -45,8 +45,9 @@ Hecks.hecksagon "Tickets" do
       answers "AreaCleared"
       refuses "AreaRefused"
     end
-    # Whether each word of a planned or rescoped work item's area names a path in the checkout or
-    # a declaration of the bluebook it names, while the Tickets world's `area_names` is on.
+    # Whether a planned or rescoped work item's area can be taken, while the Tickets world's
+    # `area_names` is on: each word names a path or declaration, none is a protected path the world
+    # lists, and it is not empty where the world requires an area.
     asks "CheckNames", to: Work do
       attribute :work, WorkKey
       answers "AreaNamed"

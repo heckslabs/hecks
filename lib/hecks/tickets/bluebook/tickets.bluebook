@@ -1978,9 +1978,9 @@ Hecks.bluebook "Tickets" do
     trigger Work::Yield, with: { reason: :refusal }
   end
 
-  # A planned or rescoped work item asks the WorkAreas port whether every word of its area names
-  # something in the checkout; one that names nothing is refused by name and held, so a
-  # mistyped or renamed path never claims nothing while it seems to claim ground.
+  # A planned or rescoped work item asks the WorkAreas port whether its area can be taken: each word
+  # names something in the checkout and no protected path, and it is not empty where the world
+  # requires one. One refused is held at filing with the nearest takeable area in its reason.
   policy "CheckAreaNamesWhenPlanned" do
     on      "Work.WorkPlanned"
     ask     :check_names, with: { work: :work }

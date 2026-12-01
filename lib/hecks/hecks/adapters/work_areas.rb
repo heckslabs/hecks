@@ -2,6 +2,7 @@
 
 require_relative "area_overlap"
 require_relative "area_names"
+require_relative "area_filing"
 require_relative "started_work"
 require_relative "wait_keys"
 require_relative "console_capture"
@@ -44,18 +45,19 @@ module Hecks
         { output: { value: "#{key} holds #{mine.empty? ? "no area" : mine.join(", ")}#{sharers(key, mine)}" } }
       end
 
-      # Clears a planned or rescoped work item's area against the checkout, while the Tickets
-      # world's `area_names` switch is on.
+      # Clears a planned or rescoped work item's area against the checkout and the protected paths
+      # ({AreaFiling}), while the Tickets world's `area_names` switch is on.
       #
       # @param held [Hash] the Work item: `work` and `area`
       # @return [Hash{Symbol => Hash}] `output:` the line that says the area names the checkout
-      # @raise [ConsoleCapture::Failure] naming the work item and every word that names nothing
+      # @raise [ConsoleCapture::Failure] naming the work item, the refused words and the nearest
+      #   takeable area
       def check_names(**held)
         key = plain(held[:work])
         return { output: { value: "#{key}: area names are not checked" } } unless AreaNames.checked?(@registry)
 
-        unnamed = AreaNames.unnamed(areas(held[:area]), root: AreaNames.root)
-        raise ConsoleCapture::Failure, "#{key} area names nothing in the checkout: #{unnamed.join(", ")}" if unnamed.any?
+        refusal = AreaFiling.refusal(key, areas(held[:area]), registry: @registry, root: AreaNames.root)
+        raise ConsoleCapture::Failure, refusal if refusal
 
         { output: { value: "#{key} area names the checkout" } }
       end
