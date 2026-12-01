@@ -43,6 +43,8 @@ module Hecks
       grammar:        "lib/hecks/grammar/*.bluebook",
       framework:      "lib/hecks/framework/bluebook/*.bluebook",
       language:       "lib/hecks/language/**/*.bluebook",
+      # The Overlay bluebook boots from its own directory beside its hecksagon.
+      overlay:        "lib/hecks/overlay/*.bluebook",
       deploy:         "lib/hecks/deploy/bluebook/*.bluebook",
       site:           "lib/hecks/site/bluebook/*.bluebook",
       rails_app:      "lib/hecks/rails_app/bluebook/*.bluebook",
