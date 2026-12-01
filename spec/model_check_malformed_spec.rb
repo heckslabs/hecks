@@ -1,6 +1,7 @@
 require "spec_helper"
 require "hecks"
 require "hecks/tools/model_check"
+require "fileutils"
 require "tmpdir"
 
 # `hecks model_check` names a malformed bluebook and exits 1; it never prints a stack trace.
@@ -33,6 +34,23 @@ RSpec.describe Hecks::Tools::ModelCheck do
     with_malformed_bluebook do |dir|
       status = nil
       expect { status = exit_status_of(dir) }.to output(/hecks model_check: Bad is not a well-formed bluebook/).to_stderr
+      expect(status).to eq(1)
+    end
+  end
+
+  # A well-formed bluebook beside a hecksagon whose wiring raises a NoMethodError as it loads.
+  def with_unloadable_wiring
+    Dir.mktmpdir do |dir|
+      FileUtils.cp(File.expand_path("../examples/roster/bluebook/roster.bluebook", __dir__), dir)
+      File.write(File.join(dir, "roster.hecksagon"), "Hecks.hecksagon \"Roster\" do\n  Roster.port \"Clock\" do\n  end\nend\n")
+      yield dir
+    end
+  end
+
+  it "refuses a domain whose files raise as they load, naming the error, and exits 1", :aggregate_failures do
+    with_unloadable_wiring do |dir|
+      status = nil
+      expect { status = exit_status_of(dir) }.to output(/could not be loaded \(NoMethodError\)/).to_stderr
       expect(status).to eq(1)
     end
   end
