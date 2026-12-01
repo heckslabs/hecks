@@ -241,6 +241,13 @@ Hecks.behaviors "Tickets" do
     expect status: "planned", emits: ["WorkNoteRequested", "NoteComposed", "WorkNoted"]
   end
 
+  test "Note keeps the dated line apart in the work item's notes" do
+    tests "Note", on: "Work"
+    setup  "Tickets::Work.Plan", work: { value: "w12m" }, title: { value: "Old" }
+    input  work: { value: "w12m" }, note: { value: "blocked on a review" }, dated: { value: "2026-11-20" }
+    expect notes: [{ value: "2026-11-20: blocked on a review" }]
+  end
+
   test "Note refuses a done work item" do
     tests "Note", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "w13n" }, title: { value: "Finished" }

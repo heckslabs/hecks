@@ -6,9 +6,9 @@ require_relative "work_show/overlaps"
 
 module Hecks
   module Adapters
-    # The `WorkShow` port's adapter for `Tickets::Work`: answers one work item as JSON, with the
-    # started work items whose claimed area meets its own, those that share a bluebook with it by
-    # sections, and the interview and Point it cites.
+    # The `WorkShow` port's adapter for `Tickets::Work`: answers one work item as JSON, with its
+    # detail and dated notes, the started work items whose claimed area meets its own, those that
+    # share a bluebook with it by sections, and the interview and Point it cites.
     #
     # `overlap` reads claimed areas only, by {AreaOverlap}; it does not read the files a branch
     # changes, so a fill that judges by those may skip an item this shows no overlap for. It judges
@@ -39,7 +39,8 @@ module Hecks
         area = StartedWork.words(fact(record, :area))
         texts(record, %i[work title status claimed_by])
           .merge(area: area, overlap: overlap(fact(record, :work).to_s, area), shares: shares(fact(record, :work).to_s, area))
-          .merge(texts(record, %i[interview point]))
+          .merge(texts(record, %i[interview point detail]))
+          .merge(notes: StartedWork.words(fact(record, :notes)))
       end
 
       # Each named fact as text; the interview and Point read empty for a work item citing none.

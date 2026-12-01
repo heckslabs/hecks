@@ -16,7 +16,8 @@ module Hecks
       end
 
       # @param held [Hash] the Work item `work`, the `note` and the `dated` day
-      # @return [Hash{Symbol => Hash}] `detail:` the item's detail, a blank line, then `on: note`
+      # @return [Hash{Symbol => Object}] `detail:` the item's detail, a blank line, then `on: note`;
+      #   `notes:` the item's notes with that line last
       # @raise [ConsoleCapture::Failure] naming the work item when it is not recorded
       def compose_note(**held)
         key = plain(held[:work]).to_s
@@ -24,10 +25,15 @@ module Hecks
         raise ConsoleCapture::Failure, "no work item is named #{key}" unless record
 
         line = "#{plain(held[:dated])}: #{plain(held[:note])}"
-        { detail: { value: [StartedWork.value(record, :detail).to_s, line].reject(&:empty?).join("\n\n") } }
+        { detail: { value: [StartedWork.value(record, :detail).to_s, line].reject(&:empty?).join("\n\n") },
+          notes:  notes_with(record, line) }
       end
 
       private
+
+      def notes_with(record, line)
+        (StartedWork.words(StartedWork.value(record, :notes)) + [line]).map { |text| { value: text } }
+      end
 
       def record_of(key)
         aggregate = StartedWork.work_aggregate(@registry)
