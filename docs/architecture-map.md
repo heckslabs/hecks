@@ -92,6 +92,7 @@ directories its files sit in, and the vision it declares, written from the files
 - **LiveDiscovery** (`lib/hecks/live_discovery/`): A discovery call is consented before it is captured, keeps its turns as they were said, and shows the client only what the owner sends.
 - **LocalLayer** (`lib/hecks/local_layer/`): A bluebook is edited locally as recorded typed edits, and the pipeline takes them as one batch, shown as a diff and checked first.
 - **Overlay** (`lib/hecks/overlay/`): A checkout keeps its local overlays as copies of its source, a drifted copy is found and resolved, and a checkout boots only when none has drifted and its boot plan is current.
+- **DynamicWiring** (`lib/hecks/overlay/dynamic_wiring/`): A running World swaps, adds or removes the adapter behind a port without dropping an in-flight call, and a rewire is only switched after its check is clean and its drain is finished.
 - **RailsApp** (`lib/hecks/rails_app/bluebook/`): Name a Rails app and shape its lists; every page else is derived from the domain.
 - **Rules** (`lib/hecks/rules/`): Every rule the team holds is declared, and says what enforces it or that nothing does.
 - **Site** (`lib/hecks/site/bluebook/`): Declare a site's routes once and project them into the TypeScript its pages, navigation and CMS read.

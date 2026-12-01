@@ -59,6 +59,8 @@ module Hecks
       clients:        "lib/hecks/clients/*.bluebook",
       # The LiveDiscovery bluebook boots from its own directory beside its hecksagon.
       live_discovery: "lib/hecks/live_discovery/*.bluebook",
+      # The DynamicWiring bluebook boots from its own directory beside its hecksagon.
+      dynamic_wiring: "lib/hecks/overlay/dynamic_wiring/*.bluebook",
       fixture:        "spec/fixtures/**/*.bluebook"
     }.freeze
 

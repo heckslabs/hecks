@@ -1,0 +1,266 @@
+Hecks.bluebook "DynamicWiring" do
+  vision "A running World swaps, adds or removes the adapter behind a port without dropping an in-flight call, and a rewire is only switched after its check is clean and its drain is finished."
+
+  # One rewire of a live World's port, from proposal to completion or roll back. The overlay World
+  # (lib/hecks/overlay/overlay.bluebook) names the Worlds; the resident process applies the switch.
+  aggregate "Rewire" do
+    description "One live rewire of a World's port: the adapters it moves between, its consent, its check and drain, and where it stands."
+
+    attribute :rewire,         RewireId
+    attribute :world,          WorldName
+    attribute :port,           PortName
+    attribute :kind,           RewireKind
+    attribute :from_adapter,   AdapterName,  optional: true
+    attribute :to_adapter,     AdapterName,  optional: true
+    attribute :reason,         Reason
+    attribute :requested_by,   Requester
+    attribute :other_world,    WorldName,    optional: true
+    attribute :consent,        ConsentRef,   optional: true
+    attribute :other_consent,  ConsentRef,   optional: true
+    attribute :hosted,         HostedFlag
+    attribute :hosting,        HostingName,  optional: true
+    attribute :check_result,   CheckResult,  optional: true
+    attribute :drain_result,   DrainResult,  optional: true
+    attribute :verify_result,  VerifyResult, optional: true
+    attribute :rollback_reason, Reason,      optional: true
+
+    identified_by :rewire
+
+    value_object "RewireId" do
+      attribute :value, String, matches: :present
+
+      invariant("a rewire is identified") { !value.to_s.empty? }
+    end
+
+    # A World's name, lowercase, as its overlay names it: "acme_lending".
+    value_object "WorldName" do
+      attribute :value, String, pattern: '^[a-z][a-z0-9_]*$'
+    end
+
+    # A port's name in CamelCase, as the hecksagon declares it: "Checker".
+    value_object "PortName" do
+      attribute :value, String, pattern: '^[A-Z][A-Za-z0-9]*$'
+    end
+
+    # swap: one adapter replaced by another. add_link and remove_link: a link comes or goes.
+    value_object "RewireKind" do
+      attribute :value, String, one_of: ["swap", "add_link", "remove_link"]
+    end
+
+    # An adapter's name in CamelCase, as the Adapter language declares it: "Memory".
+    value_object "AdapterName" do
+      attribute :value, String, pattern: '^[A-Z][A-Za-z0-9]*$'
+    end
+
+    value_object "Reason" do
+      attribute :value, String, matches: :present
+
+      invariant("a reason is stated") { !value.to_s.empty? }
+    end
+
+    value_object "Requester" do
+      attribute :value, String, matches: :present
+
+      invariant("a requester is named") { !value.to_s.empty? }
+    end
+
+    # The consent of one World's owner, as personal_world.bluebook's ConsentLink id: "consent:<id>".
+    value_object "ConsentRef" do
+      attribute :value, String, pattern: '^consent:[A-Za-z0-9_.-]+$'
+    end
+
+    # hosted: a client World the host runs, which may rewire only within its hosting terms.
+    # own: a World its owner runs directly.
+    value_object "HostedFlag" do
+      attribute :value, String, one_of: ["hosted", "own"]
+    end
+
+    # The approved hosting terms a hosted World rewires within, named as the hosting agreement names
+    # them: "standard_hosting".
+    value_object "HostingName" do
+      attribute :value, String, pattern: '^[a-z][a-z0-9_]*$'
+    end
+
+    # clean: the new wiring booted and model_checked in a shadow. flagged: either failed.
+    value_object "CheckResult" do
+      attribute :value, String, one_of: ["clean", "flagged"]
+    end
+
+    # finished: every in-flight call on the old adapter returned. timed_out: some did not, and the
+    # rewire may only be rolled back.
+    value_object "DrainResult" do
+      attribute :value, String, one_of: ["finished", "timed_out"]
+    end
+
+    # ok: the first calls through the new adapter succeeded. failed: they did not.
+    value_object "VerifyResult" do
+      attribute :value, String, one_of: ["ok", "failed"]
+    end
+
+    # A rewire moves through its steps in order, and may be rolled back from any step before it
+    # completes. Completed and rolled_back are the only ends.
+    lifecycle :status, default: "proposed" do
+      transition "Check"     => "checked",     from: "proposed"
+      transition "Drain"     => "drained",     from: "checked"
+      transition "Switch"    => "switched",    from: "drained"
+      transition "Verify"    => "verified",    from: "switched"
+      transition "Complete"  => "completed",   from: "verified"
+      transition "RollBack"  => "rolled_back", from: ["proposed", "checked", "drained", "switched", "verified"]
+      mark :rests, "proposed", "checked", "drained", "switched", "verified"
+      mark :terminal, "completed", "rolled_back"
+    end
+
+    # Rewires whose old adapter is draining: drained, and not yet switched or rolled back.
+    query "InFlightRewires" do
+      description "Rewires drained but not yet switched or rolled back, in id order."
+      where(status: "drained")
+      order_by :rewire
+    end
+
+    # Rewires that were rolled back to the old adapter, kept in the record.
+    query "RolledBack" do
+      description "Rewires rolled back to the old adapter, in id order."
+      where(status: "rolled_back")
+      order_by :rewire
+    end
+
+    # Every rewire of one World, in id order.
+    query "RewiresOf" do
+      description "Rewires of one World, in id order."
+      attribute :world, WorldName
+      where(world: { eq: :world })
+      order_by :rewire
+    end
+
+    # The operator proposes a rewire of a port. A swap names both adapters, a cross-World rewire
+    # carries both Worlds' consents, and a hosted World names its hosting terms.
+    command "Propose" do
+      role "Operator"
+      goal "Propose one live rewire of a World's port, with its consent and hosting terms"
+
+      attribute :rewire,        RewireId
+      attribute :world,         WorldName
+      attribute :port,          PortName
+      attribute :kind,          RewireKind
+      attribute :from_adapter,  AdapterName, optional: true
+      attribute :to_adapter,    AdapterName, optional: true
+      attribute :reason,        Reason
+      attribute :requested_by,  Requester
+      attribute :other_world,   WorldName,   optional: true
+      attribute :consent,       ConsentRef,  optional: true
+      attribute :other_consent, ConsentRef,  optional: true
+      attribute :hosted,        HostedFlag
+      attribute :hosting,       HostingName, optional: true
+
+      given("a swap names both adapters") { kind.value != "swap" || (!from_adapter.unset? && !to_adapter.unset?) }
+      given("a rewire across Worlds carries both consents") { other_world.unset? || (!consent.unset? && !other_consent.unset?) }
+      given("a hosted World rewires within its named hosting terms") { hosted.value != "hosted" || !hosting.unset? }
+
+      sets :rewire
+      sets :world
+      sets :port
+      sets :kind
+      sets :from_adapter
+      sets :to_adapter
+      sets :reason
+      sets :requested_by
+      sets :other_world
+      sets :consent
+      sets :other_consent
+      sets :hosted
+      sets :hosting
+
+      emits "RewireProposed"
+    end
+
+    # The Checker port boots the new wiring and model_checks it in a shadow, and answers clean or
+    # flagged.
+    command "Check", from: "proposed" do
+      role "System"
+      goal "Record whether the new wiring booted and model_checked clean in a shadow"
+
+      reference_to Rewire
+      attribute :check_result, CheckResult
+
+      sets :check_result
+
+      emits "RewireChecked"
+    end
+
+    # The Drainer port lets in-flight calls on the old adapter finish or time out.
+    command "Drain", from: "checked" do
+      role "System"
+      goal "Record whether the in-flight calls on the old adapter finished or timed out"
+
+      reference_to Rewire
+      attribute :drain_result, DrainResult
+
+      sets :drain_result
+
+      emits "RewireDrained"
+    end
+
+    # Refused unless the check is clean and the drain finished, so no in-flight call is dropped.
+    command "Switch", from: "drained" do
+      role "Operator"
+      goal "Switch the port to the new adapter, only when the check is clean and the drain finished"
+
+      reference_to Rewire
+
+      given("a switch waits for a clean check and a finished drain") { check_result.value == "clean" && drain_result.value == "finished" }
+
+      emits "RewireSwitched"
+    end
+
+    # The first calls through the new adapter succeed or fail.
+    command "Verify", from: "switched" do
+      role "System"
+      goal "Record whether the first calls through the new adapter succeeded"
+
+      reference_to Rewire
+      attribute :verify_result, VerifyResult
+
+      sets :verify_result
+
+      emits "RewireVerified"
+    end
+
+    # Refused unless the first calls through the new adapter succeeded.
+    command "Complete", from: "verified" do
+      role "Operator"
+      goal "Complete a verified rewire, so the new adapter stays in place"
+
+      reference_to Rewire
+
+      given("a completion waits for a successful verify") { verify_result.value == "ok" }
+
+      emits "RewireCompleted"
+    end
+
+    # Puts the old adapter back. Both adapters stay in the record, with the reason.
+    command "RollBack", from: ["proposed", "checked", "drained", "switched", "verified"] do
+      role "Owner"
+      goal "Roll a rewire back to the old adapter, keeping both adapters and the reason in the record"
+
+      reference_to Rewire
+      attribute :rollback_reason, Reason
+
+      sets :rollback_reason
+
+      emits "RewireRolledBack"
+    end
+  end
+
+  # A proposed rewire is shadow-checked by the Checker port. Nothing loops back: the answer is
+  # recorded by Check, and no policy listens for it.
+  policy "ShadowCheckWhenProposed" do
+    on  "Rewire.RewireProposed"
+    ask :shadow_check, with: { rewire: :rewire }
+  end
+
+  # A checked rewire has its in-flight calls drained by the Drainer port.
+  policy "DrainWhenChecked" do
+    on  "Rewire.RewireChecked"
+    ask :drain_in_flight, with: { rewire: :rewire }
+  end
+end
