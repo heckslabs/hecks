@@ -20,6 +20,38 @@ Hecks.bluebook "Rules" do
 
     # Seed, remembered only: always compose, nothing floating.
     # Seed, remembered only: crystal first.
+
+    # Seed, enforced by policy (Switchyard hosting policy): a client approves the operator's view
+    # before hosting starts; ViewTerms approval -> HostedWorld approved.
+
+    # Seed, remembered only: the operator never reads a hosted World's records. The settings guard
+    # NoOperatorStoreRead is not declared yet.
+
+    # Seed, enforced by invariant (hosting ViewTerms level): a hosted World's view is aggregates
+    # only, never records.
+
+    # Seed, enforced by guard_hook (hosting Export, Client role): the client may export and exit
+    # at any time.
+
+    # Seed, enforced by invariant (Overstory Feed consent): client Worlds publish to Overstory
+    # only by consent.
+
+    # Seed, remembered only: no raw store access by agents; use Scratch.
+    # The guard is filed, not wired.
+
+    # Seed, enforced by refusal (provisional_identity commands, crystal era): nobody appends to
+    # another party's stream; shared moments are offered and countersigned.
+
+    # Seed, remembered only: every crossing between Worlds goes through a declared port.
+    # No checker yet.
+
+    # Seed, enforced by guard_hook (settings Guard.Disable role): disabling or weakening a guard
+    # is owner-only.
+
+    # Seed, enforced by refusal (Switchyard push.bluebook Send): a forced push is refused, and a
+    # red gate is never skipped without an owner-approved reason.
+
+    # Seed, remembered only: roles are a protected surface; the owner reviews them.
     aggregate "Rule" do
       description "One rule the team holds: what it says, who owns it, why, what kind it is, and what enforces it."
 
