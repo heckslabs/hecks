@@ -829,18 +829,27 @@ Hecks.bluebook "Tickets" do
     end
   end
 
-  # A sprint: one day's goal and the work items scheduled into it, from any epic. Its key is the day, so
-  # a day has one sprint. Its items are the work items that name it (`Work.InSprint`), read and not
-  # stored here. Closing it frees every item, so history of a closed sprint is not kept on the items.
+  # A sprint: a goal over a range of days, under its own key; one keyed by its day stays valid and
+  # holds no range. Its items are the work items that name it (`Work.InSprint`), read and not stored
+  # here. Closing it frees every item, so history of a closed sprint is not kept on the items.
   aggregate "Sprint" do
-    description "One day's sprint: its goal and the work items scheduled into it, open until the day's review closes it."
+    description "One sprint: its own key, its goal, the days it runs from start to end and the work items scheduled into it, open until its review closes it."
     created_by "Sprint.open!"
 
-    attribute :sprint, SprintDay
+    attribute :sprint, SprintKey
     attribute :goal,   SprintGoal
+    # The first and last day it runs; empty on a sprint opened before sprints had a range.
+    attribute :starts, SprintDay, optional: true
+    attribute :ends,   SprintDay, optional: true
     identified_by :sprint
 
-    # The day the sprint runs, as an ISO date.
+    # The sprint's own key: one word, such as `2026-w49` or `sprint-12`. A day (`2026-11-23`) is a
+    # key too, which keeps the sprints keyed by their day valid.
+    value_object "SprintKey" do
+      attribute :value, String, pattern: '\A[A-Za-z0-9][A-Za-z0-9._-]*\z'
+    end
+
+    # A day the sprint runs, as an ISO date.
     value_object "SprintDay" do
       attribute :value, String, pattern: '\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z'
     end
@@ -859,17 +868,22 @@ Hecks.bluebook "Tickets" do
 
     command "Open" do
       role "Maintainer"
-      goal "Open the sprint of one day with its goal"
+      goal "Open a sprint under its own key, with its goal and the days it runs (starts, ends)"
 
-      attribute :sprint, SprintDay, sets: true
+      attribute :sprint, SprintKey, sets: true
       attribute :goal,   SprintGoal, sets: true
+      attribute :starts, SprintDay, sets: true
+      attribute :ends,   SprintDay, sets: true
+
+      # ISO dates order as text, so the comparison is the calendar's.
+      given("a sprint ends no earlier than it starts") { ends.value >= starts.value }
 
       emits "SprintOpened"
     end
 
     command "Close" do
       role "Maintainer"
-      goal "Close a sprint at the day's review; its items are freed by ReleaseWorkWhenSprintClosed"
+      goal "Close a sprint at its review; its items are freed by ReleaseWorkWhenSprintClosed"
 
       reference_to Sprint
 
@@ -884,11 +898,12 @@ Hecks.bluebook "Tickets" do
       where(sprint: :into, status: "closed")
     end
 
-    # The open sprints, the soonest day first: the board's current and upcoming sprints.
+    # The open sprints, the soonest start first: the board's current and upcoming sprints. A sprint
+    # opened before sprints had a range holds no start, and an empty start sorts first.
     query "Upcoming" do
-      description "Every open sprint, the soonest day first."
+      description "Every open sprint, the soonest start first."
       where(status: "open")
-      order_by :sprint
+      order_by :starts
     end
   end
 
