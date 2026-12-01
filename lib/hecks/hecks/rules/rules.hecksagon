@@ -1,5 +1,0 @@
-Hecks.hecksagon "Rules" do
-  # Every command declares a role; the role check needs Governance.
-  attaches "Governance"
-  persisted_by "Memory"
-end

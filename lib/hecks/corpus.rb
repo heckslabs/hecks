@@ -48,6 +48,8 @@ module Hecks
       rails_app:      "lib/hecks/rails_app/bluebook/*.bluebook",
       tickets:        "lib/hecks/tickets/bluebook/*.bluebook",
       tenancy:        "lib/hecks/tenancy/bluebook/*.bluebook",
+      # The Rules bluebook boots from its own directory beside its hecksagon.
+      rules:          "lib/hecks/rules/*.bluebook",
       bulk:           "lib/hecks/bulk/bluebook/*.bluebook",
       # The Clients bluebook boots from its own directory beside its hecksagon.
       clients:        "lib/hecks/clients/*.bluebook",
