@@ -9,6 +9,7 @@ require_relative "in_process_operations/domain_names"
 require_relative "operation_run"
 require_relative "codebase/heavy_slots"
 require "hecks/tools/model_check"
+require "hecks/tools/model_check/cache"
 require "hecks/tools/smoke_test"
 require "hecks/tools/behaviors"
 require "hecks/tools/refresh_projections"
@@ -42,7 +43,9 @@ module Hecks
       # A brief tells a session to wait ten minutes for an event, so one call holds that long.
       MAX_FOLLOW_WAIT = 600
 
-      # Runs the static analysis over the named domains, or over the whole corpus in a checkout.
+      # Runs the static analysis over the named domains, or over the whole corpus in a checkout. A
+      # check of named domains whose files and checker are unchanged answers its kept outcome
+      # (`Tools::ModelCheck::Cache`).
       #
       # @param held [Hash] the `ModelCheckRun` record: `domains` (comma separated paths), `strict`
       #   and `profile`
@@ -51,10 +54,13 @@ module Hecks
       # @raise [ConsoleCapture::Failure] when a finding was left, or the analysis could not run
       def check(**held)
         argv = check_argv(held)
-
-        text = ConsoleCapture.answer do
-          Tools::ModelCheck.call(argv, program: "hecks model_check", root: checkout_root)
+        outcome = Tools::ModelCheck::Cache.fetch(argv, root: checkout_root) do
+          ConsoleCapture.capture { Tools::ModelCheck.call(argv, program: "hecks model_check", root: checkout_root) }
         end
+        warn "[hecks] model check answered from the cache: nothing it reads has changed" if outcome[:cached]
+        text = outcome[:output]
+        raise ConsoleCapture::Failure, BootNotices.compose(text) unless outcome[:status].zero?
+
         { report: { value: text }, checked: { value: text.scan(REPORT_HEADER).size } }
       end
 
