@@ -14,7 +14,8 @@
 Hecks.world "Tickets" do
   github_issues "GitHubIssues", enabled: false
   # `area_names` reads each word of a planned or rescoped work item's area against the checkout
-  # (`Hecks::Adapters::AreaNames`); a planned item whose area names nothing is dropped by name.
+  # (`Hecks::Adapters::AreaFiling`); one whose area names nothing is held, naming the nearest
+  # takeable area. `protected: [...]` also holds a protected path, `required: true` an empty area.
   area_names "WorkAreas", checked: true
   # `urgent_reserve`: red-* items that may start past a full cap (1 when absent); one expedited item
   # takes its own place outside the cap and the reserve (ADR 0224).
