@@ -1,0 +1,41 @@
+Hecks.behaviors "StorehouseMcp" do
+  vision "A call through the door is confined to its boot root, and a gap the door meets is caught by the watcher."
+
+  loads "storehouse_mcp.bluebook", "storehouse_mcp.hecksagon"
+
+  test "a call under the boot root is received" do
+    tests "Receive", on: "Call"
+    input call: { value: "c-1" }, surface: { value: "mcp" }, tool: { value: "dispatch" },
+          domain: { value: "examples/banking" }, summary: { value: "list the banking catalog" },
+          confined: { value: true }
+    expect emits: ["CallReceived"], status: "requested"
+  end
+
+  test "a call outside the boot root is refused, naming the rule" do
+    tests "Receive", on: "Call"
+    input call: { value: "c-2" }, surface: { value: "mcp" }, tool: { value: "dispatch" },
+          domain: { value: "/etc" }, summary: { value: "list" }, confined: { value: false }
+    expect refused: "boot root"
+  end
+
+  test "a gap is opened with its kind and the intent it served" do
+    tests "Open", on: "DoorGap"
+    input gap: { value: "gap-1" }, kind: { value: "missing_verb" }, call: { value: "c-3" },
+          intent: { value: "show the open tickets" }
+    expect emits: ["DoorGapOpened"], status: "open"
+  end
+
+  test "a gap that is not one of the five kinds is not opened" do
+    tests "Open", on: "DoorGap"
+    input gap: { value: "gap-2" }, kind: { value: "slow" }, call: { value: "c-4" }
+    expect refused: "GapKind"
+  end
+
+  test "a repeated gap is not proposed as a fix before its second sighting" do
+    tests "Propose", on: "Repetition"
+    setup "StorehouseMcp::Repetition.Observe", intent_key: { value: "missing_verb:show tickets" },
+          intent: { value: "show tickets" }, seen: { value: 1 }
+    input intent_key: { value: "missing_verb:show tickets" }, seen: { value: 1 }, proposal: { value: "verb" }
+    expect refused: "twice"
+  end
+end

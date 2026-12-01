@@ -47,6 +47,8 @@ module Hecks
       overlay:        "lib/hecks/overlay/*.bluebook",
       deploy:         "lib/hecks/deploy/bluebook/*.bluebook",
       site:           "lib/hecks/site/bluebook/*.bluebook",
+      # The StorehouseMcp bluebook boots from its own directory beside its hecksagon.
+      storehouse:     "lib/hecks/storehouse/*.bluebook",
       rails_app:      "lib/hecks/rails_app/bluebook/*.bluebook",
       tickets:        "lib/hecks/tickets/bluebook/*.bluebook",
       tenancy:        "lib/hecks/tenancy/bluebook/*.bluebook",
