@@ -6,7 +6,7 @@ Hecks.bluebook "DynamicWiring" do
   aggregate "Rewire" do
     description "One live rewire of a World's port: the adapters it moves between, its consent, its check and drain, and where it stands."
 
-    attribute :id,             RewireId
+    attribute :rewire,         RewireId
     attribute :world,          WorldName
     attribute :port,           PortName
     attribute :kind,           RewireKind
@@ -24,7 +24,7 @@ Hecks.bluebook "DynamicWiring" do
     attribute :verify_result,  VerifyResult, optional: true
     attribute :rollback_reason, Reason,      optional: true
 
-    identified_by :id
+    identified_by :rewire
 
     value_object "RewireId" do
       attribute :value, String, matches: :present
@@ -114,14 +114,14 @@ Hecks.bluebook "DynamicWiring" do
     query "InFlightRewires" do
       description "Rewires drained but not yet switched or rolled back, in id order."
       where(status: "drained")
-      order_by :id
+      order_by :rewire
     end
 
     # Rewires that were rolled back to the old adapter, kept in the record.
     query "RolledBack" do
       description "Rewires rolled back to the old adapter, in id order."
       where(status: "rolled_back")
-      order_by :id
+      order_by :rewire
     end
 
     # Every rewire of one World, in id order.
@@ -129,7 +129,7 @@ Hecks.bluebook "DynamicWiring" do
       description "Rewires of one World, in id order."
       attribute :world, WorldName
       where(world: { eq: :world })
-      order_by :id
+      order_by :rewire
     end
 
     # The operator proposes a rewire of a port. A swap names both adapters, a cross-World rewire
@@ -138,7 +138,7 @@ Hecks.bluebook "DynamicWiring" do
       role "Operator"
       goal "Propose one live rewire of a World's port, with its consent and hosting terms"
 
-      attribute :id,            RewireId
+      attribute :rewire,        RewireId
       attribute :world,         WorldName
       attribute :port,          PortName
       attribute :kind,          RewireKind
@@ -156,7 +156,7 @@ Hecks.bluebook "DynamicWiring" do
       given("a rewire across Worlds carries both consents") { other_world.unset? || (!consent.unset? && !other_consent.unset?) }
       given("a hosted World rewires within its named hosting terms") { hosted.value != "hosted" || !hosting.unset? }
 
-      sets :id
+      sets :rewire
       sets :world
       sets :port
       sets :kind
@@ -255,12 +255,12 @@ Hecks.bluebook "DynamicWiring" do
   # recorded by Check, and no policy listens for it.
   policy "ShadowCheckWhenProposed" do
     on  "Rewire.RewireProposed"
-    ask :shadow_check, with: { rewire: :id }
+    ask :shadow_check, with: { rewire: :rewire }
   end
 
   # A checked rewire has its in-flight calls drained by the Drainer port.
   policy "DrainWhenChecked" do
     on  "Rewire.RewireChecked"
-    ask :drain_in_flight, with: { rewire: :id }
+    ask :drain_in_flight, with: { rewire: :rewire }
   end
 end
