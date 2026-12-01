@@ -1,4 +1,8 @@
 Hecks.hecksagon "DynamicWiring" do
+  # The roles the commands declare (Operator, Owner, System) are checked by Governance.
+  attaches "Governance"
+  persisted_by "Memory"
+
   # The Checker boots a new wiring in a shadow and model_checks it; the Check command is answered
   # clean or flagged. No adapter answers it until one is bound.
   DynamicWiring::Rewire.port "Checker" do
@@ -17,4 +21,9 @@ Hecks.hecksagon "DynamicWiring" do
       refuses "DrainTimedOut"
     end
   end
+end
+
+# The anti-corruption layer for Governance, which the bluebook's roles are checked against.
+Hecks.hecksagon "Governance" do
+  persisted_by "Memory"
 end
