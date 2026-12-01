@@ -178,6 +178,9 @@ fn policy_text(
     if policy.expect_undelivered {
         out.push_str("  It is expected to go undelivered\n");
     }
+    if let Some(role) = &policy.acts_as {
+        out.push_str(&format!("  It acts as {}\n", spoken(role)));
+    }
     if let Some(domain) = &policy.target_domain {
         out.push_str(&format!(
             "  It crosses into the {} domain\n",

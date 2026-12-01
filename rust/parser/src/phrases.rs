@@ -1032,6 +1032,14 @@ pub static PHRASES: &[PhraseRow] = &[
         status: "admitted",
     },
     PhraseRow {
+        id: "policy_acts_as",
+        context: "Policy",
+        pattern: "It acts as {role:words}",
+        opens: "",
+        canonical: "yes",
+        status: "admitted",
+    },
+    PhraseRow {
         id: "with_same",
         context: "Policy",
         pattern: "With the {key:words}",

@@ -102,6 +102,8 @@ struct PolicySpec {
     only_when: Option<String>,
     /// The policy is meant to find nobody to receive its command.
     undelivered: bool,
+    /// The role the policy acts as when it runs its command.
+    acts_as: Option<String>,
     /// The domain a policy's command lives in, when it is not this one.
     across: Option<String>,
     /// Fields passed on their own `With` lines rather than after `runs with`.
@@ -225,6 +227,7 @@ impl Parser<'_> {
             for_each: None,
             only_when: None,
             undelivered: false,
+            acts_as: None,
             across: None,
             with_lines: Vec::new(),
             reaction: None,
@@ -234,6 +237,7 @@ impl Parser<'_> {
             let Step::Phrase(m) = step else { continue };
             match m.id {
                 "policy_undelivered" => spec.undelivered = true,
+                "policy_acts_as" => spec.acts_as = Some(camel(&m.text_of("role"))),
                 "policy_across" => spec.across = Some(camel(&m.text_of("domain"))),
                 "only_when" => {
                     let cond = self.condition(&m)?;
@@ -351,6 +355,7 @@ impl Parser<'_> {
                 for_each_query: spec.for_each,
                 where_clause: spec.only_when,
                 expect_undelivered: spec.undelivered,
+                acts_as: spec.acts_as,
                 ..Default::default()
             };
             match reaction {
@@ -396,7 +401,12 @@ impl Parser<'_> {
                     };
                     // Each row of a fan-out also supplies the key the command is addressed by.
                     for (field, _) in fields.iter().filter(|_| policy.for_each_query.is_none()) {
-                        if !target.attributes.iter().any(|a| a.name == field.name) {
+                        // A command that acts on an existing aggregate is addressed by that aggregate's key.
+                        let addressed = target
+                            .references
+                            .as_deref()
+                            .is_some_and(|owner| snake(owner) == field.name);
+                        if !addressed && !target.attributes.iter().any(|a| a.name == field.name) {
                             let takes: Vec<String> =
                                 target.attributes.iter().map(|a| spoken(&a.name)).collect();
                             let takes = if takes.is_empty() {

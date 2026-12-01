@@ -1,0 +1,280 @@
+# The overlay: a checkout's gitignored local files, laid from its source checkout and watched for drift.
+# Loading stays in folder_overlay.rb, worktree_borrow.rb and local_overlay.rb; this domain keeps the copies in step.
+# It prevents the 2026-11-30 failures: stale or missing worktree overlays, and a launcher booting a stale plan.
+
+Hecks.bluebook "Overlay" do
+  vision "A checkout keeps its local overlays as copies of its source, a drifted copy is found and resolved, and a checkout boots only when none has drifted and its boot plan is current."
+
+  # One overlay: a gitignored file a checkout keeps for itself, laid from the source checkout as a
+  # real file that is byte-identical to it.
+  aggregate "Overlay" do
+    description "One local overlay of a checkout: the file, the base it sits beside, its digest, where it came from, and whether it is a real file."
+
+    attribute :checkout,      CheckoutName
+    attribute :relative_path, RelativePath
+    attribute :base,          RelativePath, optional: true
+    attribute :digest,        Digest,       optional: true
+    attribute :origin,        Origin,       optional: true
+    attribute :commit,        Commit,       optional: true
+    attribute :kind,          FileKind,     optional: true
+    identified_by :checkout, :relative_path
+
+    value_object "CheckoutName" do
+      attribute :value, String, matches: :present
+      invariant("an overlay names its checkout") { !value.to_s.empty? }
+    end
+
+    # A path relative to the checkout's root, such as `lib/hecks/hecks/hecks.local.world`.
+    value_object "RelativePath" do
+      attribute :value, String, matches: :present
+      invariant("an overlay names its file") { !value.to_s.empty? }
+    end
+
+    # A SHA-256 digest of a file's bytes, in lowercase hex: exactly 64 characters.
+    value_object "Digest" do
+      attribute :value, String, pattern: '^[0-9a-f]{64}$'
+    end
+
+    # The commit of the source checkout the overlay was laid from: a short or full hash.
+    value_object "Commit" do
+      attribute :value, String, pattern: '^[0-9a-f]{7,40}$'
+    end
+
+    # Laid from the source checkout, or edited by hand in the checkout itself.
+    value_object "Origin" do
+      attribute :value, String, one_of: %w[laid hand_edited]
+    end
+
+    # A real file is what a checkout must hold; a symlink points at another checkout's copy.
+    value_object "FileKind" do
+      attribute :value, String, one_of: %w[real symlink]
+    end
+
+    lifecycle :status, default: "absent" do
+      transition "Lay"     => "laid",    from: %w[absent removed]
+      transition "Refresh" => "laid",    from: "laid"
+      transition "Remove"  => "removed", from: "laid"
+    end
+
+    command "Lay" do
+      role "Operator"
+      goal "Lay an overlay from the source checkout as a real file, byte-identical to it"
+
+      sets :checkout
+      sets :relative_path
+      sets :base
+      sets :commit
+      attribute :digest,        Digest,   sets: true
+      attribute :source_digest, Digest
+      attribute :kind,          FileKind, sets: true
+      sets :origin, to: { value: "laid" }
+
+      given("the copy is byte-identical to its source") { digest.value == source_digest.value }
+      given("the overlay is a real file, not a symlink") { kind.value == "real" }
+
+      emits OverlayLaid
+    end
+
+    command "Refresh" do
+      role "Operator"
+      goal "Lay the source checkout's overlay over this one again, so the two are byte-identical"
+
+      reference_to Overlay
+      attribute :checkout,      CheckoutName
+      attribute :relative_path, RelativePath
+      attribute :digest,        Digest, sets: true
+      attribute :source_digest, Digest
+
+      given("the copy is byte-identical to its source") { digest.value == source_digest.value }
+      sets :kind,   to: { value: "real" }
+      sets :origin, to: { value: "laid" }
+
+      emits OverlayRefreshed
+    end
+
+    # A hand edit is recorded, not refused: the drift it causes is what a check reports.
+    command "MarkHandEdited" do
+      role "Operator"
+      goal "Record that an overlay was edited by hand, so it no longer matches its source"
+
+      reference_to Overlay
+      attribute :checkout,      CheckoutName
+      attribute :relative_path, RelativePath
+      attribute :digest,        Digest, sets: true
+      sets :origin, to: { value: "hand_edited" }
+
+      emits OverlayHandEdited
+    end
+
+    command "Remove" do
+      role "Operator"
+      goal "Remove an overlay from its checkout"
+
+      reference_to Overlay
+      attribute :checkout,      CheckoutName
+      attribute :relative_path, RelativePath
+
+      emits OverlayRemoved
+    end
+  end
+
+  # One way a checkout's overlay is out of step with its source, until it is resolved.
+  aggregate "Drift" do
+    description "One way a checkout's overlay is out of step with its source: changed, missing, or a symlink where a real file is required."
+
+    attribute :checkout,        CheckoutName
+    attribute :relative_path,   RelativePath
+    attribute :kind,            DriftKind
+    attribute :source_digest,   Digest,     optional: true
+    attribute :checkout_digest, Digest,     optional: true
+    attribute :resolution,      Resolution, optional: true
+    identified_by :checkout, :relative_path
+
+    value_object "CheckoutName" do
+      attribute :value, String, matches: :present
+      invariant("a drift names its checkout") { !value.to_s.empty? }
+    end
+
+    value_object "RelativePath" do
+      attribute :value, String, matches: :present
+      invariant("a drift names its file") { !value.to_s.empty? }
+    end
+
+    # A SHA-256 digest of a file's bytes, in lowercase hex: exactly 64 characters.
+    value_object "Digest" do
+      attribute :value, String, pattern: '^[0-9a-f]{64}$'
+    end
+
+    # digest: the copy's bytes differ from the source's. missing: the source has an overlay the
+    # checkout lacks. symlink: a link stands where a real file is required.
+    value_object "DriftKind" do
+      attribute :value, String, one_of: %w[digest missing symlink]
+    end
+
+    # How the drift was settled: laid again, refreshed from the source, or removed.
+    value_object "Resolution" do
+      attribute :value, String, one_of: %w[laid refreshed removed]
+    end
+
+    lifecycle :status, default: "open" do
+      transition "Detect"  => "open",     from: %w[open resolved]
+      transition "Resolve" => "resolved", from: "open"
+    end
+
+    command "Detect" do
+      role "System"
+      goal "Record one way a checkout's overlay is out of step with its source, as the reader found it"
+
+      sets :checkout
+      sets :relative_path
+      sets :kind
+      sets :source_digest
+      sets :checkout_digest
+
+      emits DriftDetected
+    end
+
+    command "Resolve" do
+      role "Operator"
+      goal "Note how a drift was settled: the overlay laid again, refreshed, or removed"
+
+      reference_to Drift
+      attribute :checkout,      CheckoutName
+      attribute :relative_path, RelativePath
+      attribute :resolution,    Resolution, sets: true
+
+      emits DriftResolved
+    end
+
+    # The overlays of one checkout that still hold a boot back.
+    query "DriftOf" do
+      description "Every unresolved drift of one checkout: the files a boot of it is refused for."
+      attribute :checkout, CheckoutName
+      where(checkout: :checkout, status: "open")
+      order_by :relative_path
+    end
+
+    query "MissingOverlays" do
+      description "Every open drift where the source checkout has an overlay the checkout lacks."
+      where(kind: "missing", status: "open")
+      order_by :checkout
+    end
+  end
+
+  # The cached plan a launcher boots one checkout from, keyed by the digests of the bluebooks and
+  # overlays it read: a change to any of them makes the plan stale.
+  aggregate "BootPlan" do
+    description "The cached plan one checkout boots from, and whether a file it read has changed since it was built."
+
+    attribute :checkout, CheckoutName
+    attribute :digest,   PlanDigest
+    identified_by :checkout
+
+    value_object "CheckoutName" do
+      attribute :value, String, matches: :present
+      invariant("a plan names its checkout") { !value.to_s.empty? }
+    end
+
+    # A SHA-256 digest over the bluebooks and overlays a plan read, in lowercase hex.
+    value_object "PlanDigest" do
+      attribute :value, String, pattern: '^[0-9a-f]{64}$'
+    end
+
+    # The number of drifts a checkout has that are not resolved.
+    value_object "Unresolved" do
+      attribute :value, Integer
+      invariant("a count is not negative") { value >= 0 }
+    end
+
+    lifecycle :status, default: "built" do
+      transition "Stale"   => "stale", from: "built"
+      transition "Rebuild" => "built", from: %w[built stale]
+    end
+
+    command "Rebuild" do
+      role "Operator"
+      goal "Build the boot plan of a checkout again from the files it reads now"
+
+      sets :checkout
+      attribute :digest, PlanDigest, sets: true
+
+      emits PlanRebuilt
+    end
+
+    command "Stale" do
+      role "System"
+      goal "Note that a file the plan read has changed, so the plan no longer matches the checkout"
+
+      reference_to BootPlan
+      attribute :checkout, CheckoutName
+      attribute :current,  PlanDigest
+
+      given("a file the plan read has changed") { current.value != digest.value }
+
+      emits PlanStale
+    end
+
+    # The launcher boots a checkout only when no drift is open and the plan is current. The
+    # refusal does not name the files: DriftOf does, and the launcher prints it.
+    command "Boot" do
+      role "Operator"
+      goal "Boot a checkout from its plan, when no overlay has drifted and the plan is current"
+
+      reference_to BootPlan
+      attribute :checkout,   CheckoutName
+      attribute :current,    PlanDigest
+      attribute :unresolved, Unresolved
+
+      given("no overlay of the checkout has drifted and is unresolved") { unresolved.value.zero? }
+      given("the plan is not stale: every file it read is unchanged") { current.value == digest.value }
+
+      emits CheckoutBooted
+    end
+
+    query "StalePlans" do
+      description "Every checkout whose boot plan is stale: a file it read has changed since it was built."
+      where(status: "stale")
+      order_by :checkout
+    end
+  end
+end

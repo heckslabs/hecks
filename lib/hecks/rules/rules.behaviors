@@ -1,0 +1,39 @@
+Hecks.behaviors "Rules" do
+  vision "A rule is declared in Ethos terms, and a rule nothing enforces is remembered only."
+
+  loads "rules.bluebook", "rules.hecksagon", modules: :all
+
+  test "Declare keeps a declared rule with its kind" do
+    tests "Declare", on: "Rule"
+    input rule: { value: "pull_main" }, statement: { value: "Pull main before every push" },
+          owner: { value: "lead" }, reason: { value: "Other sessions push to main" },
+          kind: { value: "convention" }, flex: { value: "none" }
+    expect emits: %w[RuleDeclared]
+  end
+
+  test "Declare refuses a kind it does not know" do
+    tests "Declare", on: "Rule"
+    input rule: { value: "pull_main" }, statement: { value: "Pull main before every push" },
+          owner: { value: "lead" }, reason: { value: "Stale pushes" },
+          kind: { value: "vibes" }, flex: { value: "none" }
+    expect refused: "must match"
+  end
+
+  test "Enforce refuses a place it does not know" do
+    tests "Enforce", on: "Rule"
+    setup "Rules::Rule.Declare", rule: { value: "pull_main" }, statement: { value: "Pull main before every push" },
+                                 owner: { value: "lead" }, reason: { value: "Stale pushes" },
+                                 kind: { value: "convention" }, flex: { value: "none" }
+    input rule: "pull_main", place: { value: "someday" }, ref: { value: "pre-push gate" }
+    expect refused: "must match"
+  end
+
+  test "Record refuses a firing time that is not a UTC instant" do
+    tests "Record", on: "Rule"
+    setup "Rules::Rule.Declare", rule: { value: "pull_main" }, statement: { value: "Pull main before every push" },
+                                 owner: { value: "lead" }, reason: { value: "Stale pushes" },
+                                 kind: { value: "convention" }, flex: { value: "none" }
+    input rule: "pull_main", fired_where: { value: "lint" }, fired_at: { value: "tonight" }, refused: { value: "force push" }
+    expect refused: "must match"
+  end
+end

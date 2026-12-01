@@ -87,6 +87,9 @@ commands:
     project_reserved_names!
     project_parser_table!
     project_phrase_table!
+    project_bluebook!
+    project_sentences!
+    check_sentence_round_trip!
     project_bootstrap_table!
     project_field_hints!
     project_expression_tables!

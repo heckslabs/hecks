@@ -1,0 +1,996 @@
+Hecks.bluebook "StorehouseMcp" do
+  vision "The Hecks MCP door: every call is confined to its boot root, traced, and answered or refused by name."
+
+  # Describes what lib/hecks/storehouse does today. Commands marked "not yet built" are the four
+  # gaps filed in Switchyard on 2026-11-30, plus Fallback. The Ruby stays the kernel and adapter.
+
+  # One call through the door, from the caller that made it to its answer or refusal.
+  aggregate "Call" do
+    description "One dispatch, query, state read or introspection call through the door, and how it ended."
+
+    attribute :call,     CallId
+    attribute :surface,  Surface
+    attribute :tool,     ToolName
+    attribute :domain,   DomainPath, optional: true
+    attribute :summary,  Summary
+    attribute :role,     RoleName,   optional: true
+    attribute :actor_id, ActorId,    optional: true
+    attribute :source,   SourceTag,  optional: true
+    attribute :outcome,  Outcome,    optional: true
+    attribute :refusal,  Report,     optional: true
+    attribute :confined, Switch,     optional: true
+    identified_by :call
+
+    value_object "CallId" do
+      attribute :value, String, matches: :present
+      invariant("a call is named") { !value.to_s.empty? }
+    end
+
+    # The caller surface a call came in through. A call with no verb is refused as MissingVerb.
+    value_object "Surface" do
+      attribute :value, String, pattern: '^(cli|mcp|policy|saga|reaction)$'
+    end
+
+    value_object "ToolName" do
+      attribute :value, String, pattern: '^(dispatch|query|state|introspection)$'
+    end
+
+    # A domain directory. Confined under the boot root before anything reads it.
+    value_object "DomainPath" do
+      attribute :value, String, matches: :not_empty
+    end
+
+    value_object "Summary" do
+      attribute :value, String, matches: :present
+      invariant("a one-line summary is named") { !value.to_s.strip.empty? }
+    end
+
+    value_object "RoleName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "ActorId" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "SourceTag" do
+      attribute :value, String,
+                pattern: '^(process-manager|operator|hook|sidequest-agent|cascade|daemon|clock)$'
+    end
+
+    value_object "Outcome" do
+      attribute :value, String, pattern: '^(ok|refused)$'
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Switch", Boolean
+
+    lifecycle :status, default: "requested" do
+      mark :failure, "refused"
+      transition "Record" => "recorded", from: "requested"
+      transition "Refuse" => "refused",  from: "requested"
+      mark :terminal, "recorded", "refused"
+    end
+
+    command "Receive" do
+      role "Operator"
+      goal "Take a call's surface, tool, domain path, role and summary, and refuse a domain path outside the boot root"
+
+      attribute :call,     CallId,    sets: true
+      attribute :surface,  Surface,   sets: true
+      attribute :tool,     ToolName,  sets: true
+      attribute :summary,  Summary,   sets: true
+      attribute :domain,   DomainPath, optional: true, sets: true
+      attribute :confined, Switch,    sets: true
+      attribute :role,     RoleName,  optional: true, sets: true
+      attribute :actor_id, ActorId,   optional: true, sets: true
+      attribute :source,   SourceTag, optional: true, sets: true
+
+      given("the domain path stays under the boot root") { confined.value }
+
+      emits CallReceived
+    end
+
+    command "Record" do
+      role "System"
+      goal "Keep how the call ended"
+
+      reference_to Call
+      attribute :outcome, Outcome, sets: true
+
+      emits CallRecorded
+    end
+
+    command "Refuse" do
+      role "System"
+      goal "Keep why the call was refused, named by its refusal"
+
+      reference_to Call
+      attribute :refusal, Report, sets: true
+
+      emits CallRefused
+    end
+  end
+
+  # A dispatch call: the command it named, and the answer or refusal the door gave back.
+  aggregate "DispatchCall" do
+    description "One dispatch through the door, with its arguments and what it answered."
+
+    attribute :call,    CallId
+    attribute :command, CommandName
+    attribute :args,    ArgsJson,  optional: true
+    attribute :dry_run, Switch,    optional: true
+    attribute :result,  Report,    optional: true
+    attribute :refusal, Report,    optional: true
+    identified_by :call
+
+    value_object "CallId" do
+      attribute :value, String, matches: :present
+      invariant("a call is named") { !value.to_s.empty? }
+    end
+
+    value_object "CommandName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "ArgsJson" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Switch", Boolean
+
+    lifecycle :status, default: "requested" do
+      mark :failure, "refused"
+      transition "Answer" => "answered", from: "requested"
+      transition "Refuse" => "refused",  from: "requested"
+      mark :terminal, "answered", "refused"
+    end
+
+    command "Request" do
+      role "Operator"
+      goal "Take one command, or a dry run of it, to dispatch against the booted domain"
+
+      attribute :call,    CallId,    sets: true
+      attribute :command, CommandName, sets: true
+      attribute :args,    ArgsJson,  optional: true, sets: true
+      attribute :dry_run, Switch,    optional: true, sets: true
+
+      emits DispatchRequested
+    end
+
+    command "Answer" do
+      role "System"
+      goal "Keep the record the dispatch resulted in, or the dry run's verdict"
+
+      reference_to DispatchCall
+      attribute :result, Report, sets: true
+
+      emits DispatchAnswered
+    end
+
+    command "Refuse" do
+      role "System"
+      goal "Keep why the dispatch was refused"
+
+      reference_to DispatchCall
+      attribute :refusal, Report, sets: true
+
+      emits DispatchRefused
+    end
+  end
+
+  # A query call: the declared question and its rows, or the refusal.
+  aggregate "QueryCall" do
+    description "One declared query answered through the door, with its arguments and its rows."
+
+    attribute :call,     CallId
+    attribute :question, QuestionName
+    attribute :args,     ArgsJson, optional: true
+    attribute :result,   Report,   optional: true
+    attribute :refusal,  Report,   optional: true
+    identified_by :call
+
+    value_object "CallId" do
+      attribute :value, String, matches: :present
+      invariant("a call is named") { !value.to_s.empty? }
+    end
+
+    value_object "QuestionName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "ArgsJson" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "requested" do
+      mark :failure, "refused"
+      transition "Answer" => "answered", from: "requested"
+      transition "Refuse" => "refused",  from: "requested"
+      mark :terminal, "answered", "refused"
+    end
+
+    command "Request" do
+      role "Operator"
+      goal "Take one declared query to answer against the booted domain"
+
+      attribute :call,     CallId,     sets: true
+      attribute :question, QuestionName, sets: true
+      attribute :args,     ArgsJson,   optional: true, sets: true
+
+      emits QueryRequested
+    end
+
+    command "Answer" do
+      role "System"
+      goal "Keep the rows the query answered with"
+
+      reference_to QueryCall
+      attribute :result, Report, sets: true
+
+      emits QueryAnswered
+    end
+
+    command "Refuse" do
+      role "System"
+      goal "Keep why the query was refused"
+
+      reference_to QueryCall
+      attribute :refusal, Report, sets: true
+
+      emits QueryRefused
+    end
+  end
+
+  # A state read: one aggregate's stored records, or one record by id.
+  aggregate "ReadStateCall" do
+    description "One read of an aggregate's stored records through the door, bypassing declared queries."
+
+    attribute :call,      CallId
+    attribute :aggregate, AggregateName
+    attribute :id,        RecordId,  optional: true
+    attribute :result,    Report,    optional: true
+    attribute :refusal,   Report,    optional: true
+    identified_by :call
+
+    value_object "CallId" do
+      attribute :value, String, matches: :present
+      invariant("a call is named") { !value.to_s.empty? }
+    end
+
+    value_object "AggregateName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "RecordId" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "requested" do
+      mark :failure, "refused"
+      transition "Answer" => "answered", from: "requested"
+      transition "Refuse" => "refused",  from: "requested"
+      mark :terminal, "answered", "refused"
+    end
+
+    command "Request" do
+      role "Operator"
+      goal "Take one aggregate, and optionally one record id, to read from the store"
+
+      attribute :call,      CallId,      sets: true
+      attribute :aggregate, AggregateName, sets: true
+      attribute :id,        RecordId,    optional: true, sets: true
+
+      emits ReadStateRequested
+    end
+
+    command "Answer" do
+      role "System"
+      goal "Keep the records or the one record the read found"
+
+      reference_to ReadStateCall
+      attribute :result, Report, sets: true
+
+      emits ReadStateAnswered
+    end
+
+    command "Refuse" do
+      role "System"
+      goal "Keep why the read was refused"
+
+      reference_to ReadStateCall
+      attribute :refusal, Report, sets: true
+
+      emits ReadStateRefused
+    end
+  end
+
+  # One line of the bus's JSONL trace, written for each call.
+  aggregate "TraceLine" do
+    description "One line of the door's own trace: when, which tool, who called, and how it ended."
+
+    attribute :line,        LineId
+    attribute :domain,      DomainPath
+    attribute :tool,        ToolName
+    attribute :summary,     Summary
+    attribute :verb,        Verb,      optional: true
+    attribute :surface,     Surface,   optional: true
+    attribute :source,      SourceTag, optional: true
+    attribute :role,        RoleName,  optional: true
+    attribute :actor_id,    ActorId,   optional: true
+    attribute :outcome,     Outcome,   optional: true
+    attribute :refusal,     Report,    optional: true
+    attribute :duration_ms, Milliseconds, optional: true
+    identified_by :line
+
+    value_object "LineId" do
+      attribute :value, String, matches: :present
+      invariant("a trace line is named") { !value.to_s.empty? }
+    end
+
+    value_object "DomainPath" do
+      attribute :value, String, matches: :not_empty
+    end
+
+    value_object "ToolName" do
+      attribute :value, String, pattern: '^(dispatch|query|state|introspection)$'
+    end
+
+    value_object "Summary" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Verb" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Surface" do
+      attribute :value, String, pattern: '^(cli|mcp|policy|saga|reaction)$'
+    end
+
+    value_object "SourceTag" do
+      attribute :value, String,
+                pattern: '^(process-manager|operator|hook|sidequest-agent|cascade|daemon|clock)$'
+    end
+
+    value_object "RoleName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "ActorId" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Outcome" do
+      attribute :value, String, pattern: '^(ok|refused)$'
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    # Whole milliseconds, never negative.
+    value_object "Milliseconds" do
+      attribute :value, Integer
+      invariant("a duration is not negative") { value >= 0 }
+    end
+
+    command "Append" do
+      role "System"
+      goal "Write one trace line for a call, however it ended"
+
+      attribute :line,     LineId,    sets: true
+      attribute :domain,   DomainPath, sets: true
+      attribute :tool,     ToolName,  sets: true
+      attribute :summary,  Summary,   sets: true
+      attribute :verb,     Verb,      optional: true, sets: true
+      attribute :surface,  Surface,   optional: true, sets: true
+      attribute :source,   SourceTag, optional: true, sets: true
+      attribute :role,     RoleName,  optional: true, sets: true
+      attribute :actor_id, ActorId,   optional: true, sets: true
+      attribute :outcome,  Outcome,   optional: true, sets: true
+      attribute :refusal,  Report,    optional: true, sets: true
+      attribute :duration_ms, Milliseconds, optional: true, sets: true
+
+      emits TraceAppended
+    end
+
+    query "Follow" do
+      description "The most recent trace lines of one domain, newest last."
+      attribute :domain, DomainPath
+      where(domain: :domain)
+      order_by :line
+    end
+  end
+
+  # Not yet built (Switchyard: the-hecks-door-waits-for-long-runs;
+  # model-check-requests-never-settle). A call to a long run waits for
+  # its verdict, up to a timeout.
+  aggregate "WaitRun" do
+    description "One wait on a long run's settled verdict, and whether it settled before the timeout."
+
+    attribute :run,     RunKey
+    attribute :target,  TargetRun
+    attribute :timeout, Seconds
+    attribute :verdict, Report,  optional: true
+    attribute :refusal, Report,  optional: true
+    identified_by :run
+
+    value_object "RunKey" do
+      attribute :value, String, matches: :present
+      invariant("a run is named") { !value.to_s.empty? }
+    end
+
+    # The run command's aggregate, such as ModelCheckRun.
+    value_object "TargetRun" do
+      attribute :value, String, pattern: '^[A-Z][A-Za-z]*Run$'
+    end
+
+    value_object "Seconds" do
+      attribute :value, Integer
+      invariant("a timeout is positive") { value > 0 }
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "requested" do
+      mark :failure, "timed_out"
+      transition "Settle"  => "settled",   from: "requested"
+      transition "TimeOut" => "timed_out", from: "requested"
+      mark :terminal, "settled", "timed_out"
+    end
+
+    command "Wait" do
+      role "Operator"
+      goal "Hold a call to a long run until its verdict settles or the timeout passes"
+
+      attribute :run,     RunKey,  sets: true
+      attribute :target,  TargetRun, sets: true
+      attribute :timeout, Seconds, sets: true
+
+      emits WaitRequested
+    end
+
+    command "Settle" do
+      role "System"
+      goal "Keep the settled verdict of the run waited on"
+
+      reference_to WaitRun
+      attribute :verdict, Report, sets: true
+
+      emits WaitSettled
+    end
+
+    command "TimeOut" do
+      role "System"
+      goal "Keep that the run did not settle before the timeout"
+
+      reference_to WaitRun
+      attribute :refusal, Report, sets: true
+
+      emits WaitTimedOut
+    end
+  end
+
+  # Not yet built (Switchyard: the-hecks-door-keeps-state-between-calls). A booted domain stays
+  # warm per bound checkout. Memory keeps state only in the booted process; a declared Heki or
+  # Sqlite keeps it across restarts.
+  aggregate "WarmDomain" do
+    description "One booted domain kept warm for one bound checkout, with its declared persistence."
+
+    attribute :checkout,    CheckoutPath
+    attribute :repository,  Repository
+    attribute :persistence, Persistence
+    identified_by :checkout
+
+    value_object "CheckoutPath" do
+      attribute :value, String, matches: :not_empty
+    end
+
+    value_object "Repository" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Persistence" do
+      attribute :value, String, pattern: '^(Memory|Heki|Sqlite|Postgres)$'
+    end
+
+    command "Warm" do
+      role "Operator"
+      goal "Boot the checkout's domain and keep it warm with its declared persistence"
+
+      attribute :checkout,    CheckoutPath, sets: true
+      attribute :repository,  Repository,   sets: true
+      attribute :persistence, Persistence,  sets: true
+
+      emits DomainWarmed
+    end
+
+    command "Cool" do
+      role "Operator"
+      goal "Let the checkout's domain go cold"
+
+      reference_to WarmDomain
+
+      emits DomainCooled
+    end
+  end
+
+  # Not yet built (Switchyard: the-hecks-door-binds-several-checkouts-by-declared-repository).
+  # A session binds declared checkouts, each with its repository, instead of one boot root.
+  aggregate "Binding" do
+    description "The checkouts one session may reach, each with its repository."
+
+    attribute :session,   SessionId
+    attribute :checkouts, CheckoutSet
+    identified_by :session
+
+    value_object "SessionId" do
+      attribute :value, String, matches: :present
+      invariant("a session is named") { !value.to_s.empty? }
+    end
+
+    # Each checkout as `path=repository`, comma separated.
+    value_object "CheckoutSet" do
+      attribute :value, String, matches: :csv_list
+    end
+
+    command "Bind" do
+      role "Operator"
+      goal "Bind the session to a declared set of checkouts, each with its repository"
+
+      attribute :session,   SessionId, sets: true
+      attribute :checkouts, CheckoutSet, sets: true
+
+      emits SessionBound
+    end
+
+    command "Unbind" do
+      role "Operator"
+      goal "Release every checkout the session holds"
+
+      reference_to Binding
+
+      emits SessionUnbound
+    end
+
+  end
+
+  # Not yet built (Switchyard: the-hecks-door-carries-the-git-and-github-verbs). Git and GitHub
+  # verbs reach the door through declared-context adapters; the adapters are not declared yet.
+  aggregate "GitVerb" do
+    description "One git or GitHub verb run against a checkout through a declared context, and its outcome."
+
+    attribute :verb_call, VerbCallId
+    attribute :verb,      VerbName
+    attribute :checkout,  CheckoutPath
+    attribute :target,    Target
+    attribute :report,    Report, optional: true
+    attribute :refusal,   Report, optional: true
+    identified_by :verb_call
+
+    value_object "VerbCallId" do
+      attribute :value, String, matches: :present
+      invariant("a verb call is named") { !value.to_s.empty? }
+    end
+
+    value_object "VerbName" do
+      attribute :value, String, pattern: '^(adopt_draft|file_batch)$'
+    end
+
+    value_object "CheckoutPath" do
+      attribute :value, String, matches: :not_empty
+    end
+
+    value_object "Target" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "requested" do
+      mark :failure, "refused"
+      transition "Settle" => "settled", from: "requested"
+      transition "Refuse" => "refused", from: "requested"
+      mark :terminal, "settled", "refused"
+    end
+
+    command "Adopt" do
+      role "Operator"
+      goal "Adopt a draft into a branch through a declared git or GitHub context"
+
+      attribute :verb_call, VerbCallId, sets: true
+      attribute :checkout,  CheckoutPath, sets: true
+      attribute :target,    Target, sets: true
+
+      sets :verb, to: "adopt_draft"
+
+      emits AdoptRequested
+    end
+
+    command "FileBatch" do
+      role "Operator"
+      goal "File a batch of items through a declared git or GitHub context"
+
+      attribute :verb_call, VerbCallId, sets: true
+      attribute :checkout,  CheckoutPath, sets: true
+      attribute :target,    Target, sets: true
+
+      sets :verb, to: "file_batch"
+
+      emits FileBatchRequested
+    end
+
+    command "Settle" do
+      role "System"
+      goal "Keep what the verb reported"
+
+      reference_to GitVerb
+      attribute :report, Report, sets: true
+
+      emits VerbSettled
+    end
+
+    command "Refuse" do
+      role "System"
+      goal "Keep why the verb was refused or could not run"
+
+      reference_to GitVerb
+      attribute :refusal, Report, sets: true
+
+      emits VerbRefused
+    end
+
+    # The status of a checkout is read through the same declared context; not yet built. This
+    # query lists the verb calls against one checkout.
+    query "VerbsForCheckout" do
+      description "The git and GitHub verbs run against one checkout."
+      attribute :checkout, CheckoutPath
+      where(checkout: :checkout)
+      order_by :verb_call
+    end
+  end
+
+  # Not yet built (Switchyard: the Fallback command). With no verb for an intent, the door runs
+  # the shell command in the bound checkout and raises MissingVerb. On by default; ClientDoor
+  # carries none, and every Fallback also reports a DoorGap.
+  aggregate "FallbackCall" do
+    description "One shell command run for an intent no verb serves, in a bound checkout, and its outcome."
+
+    attribute :call,         CallId
+    attribute :intent,       Intent
+    attribute :command,      ShellCommand
+    attribute :checkout,     CheckoutPath
+    attribute :role,         RoleName, optional: true
+    attribute :actor_id,     ActorId,  optional: true
+    attribute :result,       Report,   optional: true
+    attribute :refusal,      Report,   optional: true
+    attribute :missing_verb, Report,   optional: true
+    identified_by :call
+
+    value_object "CallId" do
+      attribute :value, String, matches: :present
+      invariant("a call is named") { !value.to_s.empty? }
+    end
+
+    # What the caller wanted, as one sentence.
+    value_object "Intent" do
+      attribute :value, String, matches: :present
+      invariant("an intent is a sentence") { !value.to_s.strip.empty? }
+    end
+
+    value_object "ShellCommand" do
+      attribute :value, String, matches: :present
+    end
+
+    # The bound checkout the command runs in; never the process working directory.
+    value_object "CheckoutPath" do
+      attribute :value, String, matches: :not_empty
+    end
+
+    value_object "RoleName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "ActorId" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "requested" do
+      mark :failure, "refused"
+      transition "Run"     => "ran",      from: "requested"
+      transition "Refuse"  => "refused",  from: "requested"
+      transition "Observe" => "observed", from: %w[ran refused]
+      mark :terminal, "observed"
+    end
+
+    command "Request" do
+      role "Operator"
+      goal "Take a shell command for an intent no verb serves, to run in its bound checkout"
+
+      attribute :call,     CallId,     sets: true
+      attribute :intent,   Intent,     sets: true
+      attribute :command,  ShellCommand, sets: true
+      attribute :checkout, CheckoutPath, sets: true
+      attribute :role,     RoleName,   optional: true, sets: true
+      attribute :actor_id, ActorId,    optional: true, sets: true
+
+      emits FallbackRequested
+    end
+
+    command "Run" do
+      role "System"
+      goal "Run the command in its bound checkout, and keep what it printed"
+
+      reference_to FallbackCall
+      attribute :result, Report, sets: true
+
+      emits FallbackRan
+    end
+
+    command "Refuse" do
+      role "System"
+      goal "Keep why the command could not run"
+
+      reference_to FallbackCall
+      attribute :refusal, Report, sets: true
+
+      emits FallbackRefused
+    end
+
+    command "Observe" do
+      role "System"
+      goal "Record the MissingVerb this fallback raised, with its intent sentence"
+
+      reference_to FallbackCall
+      attribute :missing_verb, Report, sets: true
+
+      emits MissingVerbObserved
+    end
+  end
+
+  # Not yet built (Switchyard: door gaps, caught by the watcher). Every gap the door meets is
+  # reported, and the watcher's catch is the record. Adopting any fix stays with a person.
+  aggregate "DoorGap" do
+    description "One gap the door met, with its kind, the call it came from, and the intent it served."
+
+    attribute :gap,    GapId
+    attribute :kind,   GapKind
+    attribute :call,   CallRef
+    attribute :intent, Intent, optional: true
+    attribute :report, Report, optional: true
+    identified_by :gap
+
+    value_object "GapId" do
+      attribute :value, String, matches: :present
+      invariant("a gap is named") { !value.to_s.empty? }
+    end
+
+    value_object "GapKind" do
+      attribute :value, String,
+                pattern: '^(missing_verb|cannot_wait|unbound_checkout|cold_boot|fallback)$'
+    end
+
+    value_object "CallRef" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Intent" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "open" do
+      transition "Send" => "sent", from: "open"
+      mark :terminal, "sent"
+    end
+
+    command "Open" do
+      role "System"
+      goal "Record a gap the door met, with its kind, its call and the intent it served"
+
+      attribute :gap,    GapId,   sets: true
+      attribute :kind,   GapKind, sets: true
+      attribute :call,   CallRef, sets: true
+      attribute :intent, Intent,  optional: true, sets: true
+
+      emits DoorGapOpened
+    end
+
+    # Sends the gap to the watcher as a Switchyard catcher Observation, by ref.
+    command "Send" do
+      role "System"
+      goal "Send the gap to the watcher as a catcher Observation, by its ref"
+
+      reference_to DoorGap
+      attribute :report, Report, sets: true
+
+      emits DoorGapSent
+    end
+  end
+
+  # A door projected from Storehouse for one client; it can only narrow what Storehouse allows.
+  # Projection applies the client's allowlist, blocklist, guards and hard lines. Keyed surfaces
+  # are named in key.bluebook. A client door has no Fallback.
+  aggregate "ClientDoor" do
+    description "One client's door, projected from Storehouse and narrowed by its own guards and blocks."
+
+    attribute :name,           ClientDoorName
+    attribute :allowed_verbs,  VerbList
+    attribute :blocked_verbs,  VerbList,      optional: true
+    attribute :guards,         Guard,         optional: true
+    attribute :hard_lines,     HardLineList
+    attribute :keyed_surfaces, SurfaceList,   optional: true
+    attribute :surface,       Report,        optional: true
+    attribute :widens,        Switch,        optional: true
+    identified_by :name
+
+    value_object "ClientDoorName" do
+      attribute :value, String, matches: :present
+      invariant("a client door is named") { !value.to_s.empty? }
+    end
+
+    # Verb names, comma separated.
+    value_object "VerbList" do
+      attribute :value, String, matches: :csv_list
+    end
+
+    value_object "Guard" do
+      attribute :value, String, matches: :present
+    end
+
+    # Hard lines by name, from Switchyard's your_call, comma separated.
+    value_object "HardLineList" do
+      attribute :value, String, matches: :csv_list
+    end
+
+    # Keyed surfaces by name, from the client's key.bluebook, comma separated.
+    value_object "SurfaceList" do
+      attribute :value, String, matches: :csv_list
+    end
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Switch", Boolean
+
+    lifecycle :status, default: "projected" do
+      transition "Publish" => "published", from: "projected"
+      mark :terminal, "published"
+    end
+
+    command "Project" do
+      role "Maintainer"
+      goal "Project a client's door from Storehouse with its allowed verbs, blocks, guards, hard lines and keyed surfaces"
+
+      attribute :name,           ClientDoorName, sets: true
+      attribute :allowed_verbs,  VerbList,       sets: true
+      attribute :blocked_verbs,  VerbList,       optional: true, sets: true
+      attribute :guards,         Guard,          optional: true, sets: true
+      attribute :hard_lines,     HardLineList,   sets: true
+      attribute :keyed_surfaces, SurfaceList,    optional: true, sets: true
+
+      given("a client door allows at least one verb") { allowed_verbs.value.to_s != "" }
+
+      emits ClientDoorProjected
+    end
+
+    # A client door only narrows: a guard added or a verb blocked. Widening is refused.
+    command "Narrow" do
+      role "Maintainer"
+      goal "Add a guard or block a verb on a client door; a client door never widens"
+
+      reference_to ClientDoor
+      attribute :guards,        Guard,    optional: true, sets: true
+      attribute :blocked_verbs, VerbList, optional: true, sets: true
+      attribute :widens,        Switch,   sets: true
+
+      given("a client door only narrows, never widens") { !widens.value }
+
+      emits ClientDoorNarrowed
+    end
+
+    command "Publish" do
+      role "Operator"
+      goal "Publish the client door's surface, its verbs and guards, for the client to call"
+
+      reference_to ClientDoor
+      attribute :surface, Report, sets: true
+
+      emits ClientDoorPublished
+    end
+  end
+
+  # Not yet built (Switchyard: door gaps; Repetition). The same gap kind and intent seen twice
+  # proposes the fix: a verb, or one of the four door commands.
+  aggregate "Repetition" do
+    description "How often one gap of one kind and intent was seen, and the fix proposed for it."
+
+    attribute :intent_key, IntentKey
+    attribute :intent,     Intent
+    attribute :seen,       Count
+    attribute :proposal,   Report, optional: true
+    identified_by :intent_key
+
+    # The gap kind and the intent, joined by a colon, lowercased with whitespace collapsed.
+    value_object "IntentKey" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Intent" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "Count", Integer
+
+    value_object "Report" do
+      attribute :value, String, matches: :present
+    end
+
+    lifecycle :status, default: "watching" do
+      transition "Propose" => "proposed", from: "watching"
+      mark :terminal, "proposed"
+    end
+
+    command "Observe" do
+      role "System"
+      goal "Record the first sighting of an intent with no verb"
+
+      attribute :intent_key, IntentKey, sets: true
+      attribute :intent,     Intent,    sets: true
+      attribute :seen,       Count,     sets: true
+
+      emits IntentObserved
+    end
+
+    command "Recount" do
+      role "System"
+      goal "Record another sighting of an intent with no verb"
+
+      reference_to Repetition
+      attribute :seen, Count, sets: true
+
+      emits IntentRecounted
+    end
+
+    command "Propose" do
+      role "System"
+      goal "Propose a verb, or one of the four door commands, for a gap seen twice"
+
+      reference_to Repetition
+      attribute :seen,     Count,  sets: true
+      attribute :proposal, Report, sets: true
+
+      given("the gap was seen twice") { seen.value >= 2 }
+
+      emits VerbProposed
+    end
+  end
+end

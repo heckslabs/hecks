@@ -21,6 +21,7 @@ require_relative "publishing"
 require_relative "promotion"
 require_relative "tree_facts"
 require_relative "scripting"
+require_relative "sentences"
 require_relative "../git"
 require_relative "../output_brief"
 
@@ -251,7 +252,7 @@ module Hecks
       FAMILIES = [Codebase::Language, Codebase::KernelTables, Codebase::Conformance, Codebase::Regeneration,
                   Codebase::Gate, Codebase::Style, Codebase::Inspection, Codebase::Codemods, Codebase::TestSuite,
                   Codebase::CorpusTasks, Codebase::Previewing,
-                  Codebase::Publishing, Codebase::Promotion, Codebase::Scripting].freeze
+                  Codebase::Publishing, Codebase::Promotion, Codebase::Scripting, Codebase::Sentences].freeze
 
       private
 
