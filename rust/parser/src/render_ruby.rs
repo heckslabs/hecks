@@ -29,6 +29,9 @@ pub fn ruby_form(declaration: &ir::Bluebook) -> Result<String, String> {
     for policy in &declaration.policies {
         policy_text(&mut out, policy)?;
     }
+    for saga in &declaration.sagas {
+        crate::render_ruby_saga::saga_text(&mut out, saga)?;
+    }
     out.push_str("end\n");
     Ok(out)
 }
@@ -46,11 +49,7 @@ fn classification_line(classification: Option<&str>) -> Result<String, String> {
 
 /// `policy "Name" do … end`: the event it waits for and the command it runs or the need it asks.
 fn policy_text(out: &mut String, policy: &ir::Policy) -> Result<(), String> {
-    if policy.target_domain.is_some()
-        || policy.expect_undelivered
-        || policy.where_clause.is_some()
-        || policy.for_each_query.is_some()
-    {
+    if policy.expect_undelivered && policy.target_domain.is_none() {
         return Err(format!(
             "the Ruby renderer has no spelling for the options on policy {}",
             policy.name
@@ -65,6 +64,7 @@ fn policy_text(out: &mut String, policy: &ir::Policy) -> Result<(), String> {
         string(&policy.name),
         string(on_event)
     ));
+    policy_options(out, policy);
     let with = if policy.with_spec.is_empty() {
         String::new()
     } else {
@@ -100,10 +100,28 @@ fn policy_text(out: &mut String, policy: &ir::Policy) -> Result<(), String> {
     Ok(())
 }
 
+/// The lines that narrow a policy: the domain it crosses into, the query it runs for each row of,
+/// and the test that must hold.
+fn policy_options(out: &mut String, policy: &ir::Policy) {
+    if let Some(domain) = &policy.target_domain {
+        let undelivered = if policy.expect_undelivered {
+            ", expect_undelivered: true"
+        } else {
+            ""
+        };
+        out.push_str(&format!("    across {}{undelivered}\n", string(domain)));
+    }
+    if let Some(query) = &policy.for_each_query {
+        out.push_str(&format!("    for_each {}\n", string(query)));
+    }
+    if let Some(clause) = &policy.where_clause {
+        out.push_str(&format!("    where {{ {clause} }}\n"));
+    }
+}
+
 fn refuse_unspelt(declaration: &ir::Bluebook) -> Result<(), String> {
     let held = [
         (!declaration.read_models.is_empty(), "read models"),
-        (!declaration.sagas.is_empty(), "sagas"),
         (!declaration.provides.is_empty(), "provided capabilities"),
         (!declaration.attaches_to.is_empty(), "attaches"),
         (!declaration.modules.is_empty(), "modules"),
@@ -434,7 +452,7 @@ fn where_line(query: &str, clause: &ir::WhereClause) -> Result<String, String> {
 }
 
 /// `:name` for a plain word, `:"a.b"` for a dotted path.
-fn ruby_symbol(name: &str) -> String {
+pub fn ruby_symbol(name: &str) -> String {
     if name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         format!(":{name}")
     } else {

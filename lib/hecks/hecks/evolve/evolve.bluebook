@@ -33,6 +33,18 @@ Hecks.bluebook "Hecks" do
       attribute :at,          Position, optional: true
       attribute :named,       Fill, optional: true
       attribute :pairs_shape, Shape, optional: true
+      attribute :path,        BluebookFile, optional: true
+      attribute :out,         OutputFolder, optional: true
+
+      # A bluebook file, in either form, as the caller stands.
+      value_object "BluebookFile" do
+        attribute :value, String, matches: :present
+      end
+
+      # The folder a projected form is written into, beside the source when not given.
+      value_object "OutputFolder" do
+        attribute :value, String, matches: :present
+      end
 
       # A keyword of the language, or the keyword an argument belongs to.
       value_object "Word" do
@@ -158,6 +170,51 @@ Hecks.bluebook "Hecks" do
         sets :operation, to: "project_phrase_table"
 
         emits ProjectPhraseTableRequested
+      end
+
+      # The two forms of one bluebook: the sentences an author writes, and the Ruby form. Each is
+      # read by the Rust parser and written back from its IR, so either projects into the other.
+      command "ProjectBluebook" do
+        role "Maintainer"
+        goal "Write the Ruby-form bluebook a sentence-form file declares, to stdout or into a folder"
+
+        attribute :path,    BluebookFile, sets: true
+        attribute :out,     OutputFolder, optional: true, sets: true
+        attribute :run,     RunKey, sets: true
+        attribute :confirm, Switch, optional: true, sets: true
+
+        sets :operation, to: "project_bluebook"
+
+        emits ProjectBluebookRequested
+      end
+
+      command "ProjectSentences" do
+        role "Maintainer"
+        goal "Write a bluebook of either form as the sentences the parser reads back, to stdout or into a folder"
+
+        attribute :path,    BluebookFile, sets: true
+        attribute :out,     OutputFolder, optional: true, sets: true
+        attribute :run,     RunKey, sets: true
+        attribute :confirm, Switch, optional: true, sets: true
+
+        sets :operation, to: "project_sentences"
+
+        emits ProjectSentencesRequested
+      end
+
+      # Refuses when either form, written out and read back, declares a different IR, naming the
+      # construct and the phrase row it points at.
+      command "CheckSentenceRoundTrip" do
+        role "Maintainer"
+        goal "Check that a bluebook written as sentences and in the Ruby form reads back to the same IR"
+
+        attribute :path,    BluebookFile, sets: true
+        attribute :run,     RunKey, sets: true
+        attribute :confirm, Switch, optional: true, sets: true
+
+        sets :operation, to: "check_sentence_round_trip"
+
+        emits CheckSentenceRoundTripRequested
       end
 
       command "ProjectBootstrapTable" do
@@ -395,6 +452,21 @@ Hecks.bluebook "Hecks" do
 
     policy "ExamineWhenProjectPhraseTableRequested" do
       on      "LanguageRun.ProjectPhraseTableRequested"
+      ask     :examine, with: { run: :run }
+    end
+
+    policy "ExamineWhenProjectBluebookRequested" do
+      on      "LanguageRun.ProjectBluebookRequested"
+      ask     :examine, with: { run: :run }
+    end
+
+    policy "ExamineWhenProjectSentencesRequested" do
+      on      "LanguageRun.ProjectSentencesRequested"
+      ask     :examine, with: { run: :run }
+    end
+
+    policy "ExamineWhenCheckSentenceRoundTripRequested" do
+      on      "LanguageRun.CheckSentenceRoundTripRequested"
       ask     :examine, with: { run: :run }
     end
 
