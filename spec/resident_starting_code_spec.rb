@@ -49,4 +49,28 @@ RSpec.describe "the code a resident runs" do
       expect(Process).to have_received(:spawn).with(anything, anything, "-I", File.join(dir, "lib"), *[anything] * 4)
     end
   end
+
+  def extras(dir, env)
+    starting.server_command(checkout(dir), script, env: env)
+  end
+
+  it "carries a host launcher's load paths, each as its own -I, after the checkout's lib" do
+    Dir.mktmpdir("hrsc") do |dir|
+      env = { "HECKS_RESIDENT_LOAD_PATHS" => ["/host/lib", "/host/more"].join(File::PATH_SEPARATOR) }
+      expect(extras(dir, env).values_at(1, 2, 3, 4, 5)).to eq(["-I", File.join(dir, "lib"), "-I", "/host/lib", "-I"])
+    end
+  end
+
+  it "requires a host launcher's boot file before the server" do
+    Dir.mktmpdir("hrsc") do |dir|
+      command = extras(dir, { "HECKS_RESIDENT_BOOT" => "switchyard/boot" })
+      expect(command[command.index("-r") + 1]).to eq("switchyard/boot")
+    end
+  end
+
+  it "is the plain command when the host names nothing" do
+    Dir.mktmpdir("hrsc") do |dir|
+      expect(extras(dir, {})).not_to include("-r")
+    end
+  end
 end

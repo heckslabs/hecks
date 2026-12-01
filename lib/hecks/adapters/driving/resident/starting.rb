@@ -41,11 +41,24 @@ module Hecks
           # another checkout's code would load that checkout's vendored adapters beside its own.
           # A checkout with no resident of its own is served by the starter's.
           #
+          # A host launcher (one whose domain lives outside Hecks) names more load paths in
+          # `HECKS_RESIDENT_LOAD_PATHS` (separated as `PATH` is) and a file to require before the
+          # domain loads in `HECKS_RESIDENT_BOOT`. They ride in the command, since {SpawnEnv}
+          # drops the starter's environment. Unset, the command is the plain one.
+          #
+          # @param env [#fetch] the starting launcher's environment
           # @return [Array<String>] the command that runs the resident for the checkout
-          def server_command(root, script)
+          def server_command(root, script, env: ENV)
             lib = File.join(root, "lib")
             lib = File.expand_path("../../../..", __dir__) unless File.file?(File.join(lib, SERVER))
-            [RbConfig.ruby, "-I", lib, File.join(lib, SERVER), root, File.realpath(script)]
+            [RbConfig.ruby, "-I", lib, *host_options(env), File.join(lib, SERVER), root, File.realpath(script)]
+          end
+
+          # @return [Array<String>] the `-I` and `-r` options a host launcher asked for
+          def host_options(env)
+            paths = env.fetch("HECKS_RESIDENT_LOAD_PATHS", "").split(File::PATH_SEPARATOR).reject(&:empty?)
+            boot = env.fetch("HECKS_RESIDENT_BOOT", "")
+            paths.flat_map { |path| ["-I", path] } + (boot.empty? ? [] : ["-r", boot])
           end
 
           # @return [Hash] the spawn options: nothing is inherited from the launcher but the
