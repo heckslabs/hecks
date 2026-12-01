@@ -93,6 +93,7 @@ directories its files sit in, and the vision it declares, written from the files
 - **LocalLayer** (`lib/hecks/local_layer/`): A bluebook is edited locally as recorded typed edits, and the pipeline takes them as one batch, shown as a diff and checked first.
 - **Overlay** (`lib/hecks/overlay/`): A checkout keeps its local overlays as copies of its source, a drifted copy is found and resolved, and a checkout boots only when none has drifted and its boot plan is current.
 - **RailsApp** (`lib/hecks/rails_app/bluebook/`): Name a Rails app and shape its lists; every page else is derived from the domain.
+- **Rules** (`lib/hecks/rules/`): Every rule the team holds is declared, and says what enforces it or that nothing does.
 - **Site** (`lib/hecks/site/bluebook/`): Declare a site's routes once and project them into the TypeScript its pages, navigation and CMS read.
 - **StorehouseMcp** (`lib/hecks/storehouse/`): The Hecks MCP door: every call is confined to its boot root, traced, and answered or refused by name.
 - **Tenancy** (`lib/hecks/tenancy/bluebook/`): Which tenants exist, which realm and storage each one owns, and whether each is currently allowed to run, is one queryable, historical fact — not scattered across a world-file overlay and a validation-only command.
