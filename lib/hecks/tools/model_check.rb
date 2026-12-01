@@ -55,6 +55,10 @@ module Hecks
         exit 2
       end
 
+      # A source that fails to load is the checked domain's fault, whatever it raised: a `TypeError`
+      # or `NoMethodError` from its files ends the check refused like a malformed bluebook does, so
+      # a run asked through `ModelCheckRun` is flagged with the reason instead of left requested.
+      #
       # @api private
       def run_check(argv, options, program, root)
         if argv.any? then check_domains(argv, options)
@@ -63,6 +67,8 @@ module Hecks
         end
       rescue Bluebook::DSL::Malformed => e
         abort "#{program}: #{e.message}"
+      rescue StandardError, ScriptError => e
+        abort "#{program}: the domain could not be loaded (#{e.class}): #{e.message}"
       end
 
       # @api private
