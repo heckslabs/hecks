@@ -779,6 +779,13 @@ Hecks.behaviors "Tickets" do
     expect pomodoros_spent: { value: 4 }
   end
 
+  test "Yield hands back a planned item with its reason" do
+    tests "Yield", on: "Work"
+    setup  "Tickets::Work.Plan", work: { value: "ya2" }, title: { value: "Unbuildable" }
+    input  work: { value: "ya2" }, reason: { value: "unbuildable as written" }
+    expect status: "planned", reason: { value: "unbuildable as written" }, emits: ["WorkYielded"]
+  end
+
   test "Yield keeps the area of a rescoped item that was started" do
     tests "Yield", on: "Work"
     setup  "Tickets::Work.Plan", work: { value: "ya1" }, title: { value: "Scoped" }

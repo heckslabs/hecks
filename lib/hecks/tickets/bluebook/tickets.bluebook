@@ -1096,7 +1096,7 @@ Hecks.bluebook "Tickets" do
       transition "Return"  => "planned", from: "batched"
       transition "Release" => "planned", from: "started"
       transition "ReleaseUnlanded" => "planned", from: "started"
-      transition "Yield"   => "planned", from: "started"
+      transition "Yield"   => "planned", from: %w[planned started]
       transition "Refuse"  => "planned", from: "started"
       transition "Close"  => "done",    from: %w[planned started batched]
       transition "Drop"   => "dropped", from: %w[planned started batched]
@@ -1476,7 +1476,7 @@ Hecks.bluebook "Tickets" do
     # allows (the WorkAreas or WorkLimits port refuses it by name), or the architect's review of its
     # plan said rethink and the coder session handed it back. The item keeps its area.
     command "Yield" do
-      goal "Return a started work item to the plan, with the refusal that sent it back"
+      goal "Return a started or planned work item to the plan, with the reason that sent it back"
 
       reference_to Work
       attribute :reason, WorkText, sets: true
