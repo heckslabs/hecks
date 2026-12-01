@@ -1,0 +1,14 @@
+Hecks.hecksagon "Farm" do
+  attaches "Governance"
+  translates "TakeInvoice" do
+    on      "Invoice.InvoiceRaised"
+    trigger Order::Place
+  end
+end
+
+Hecks.hecksagon "Market" do
+  translates "TakeOrder" do
+    on      "Order.OrderPlaced"
+    trigger Invoice::Raise
+  end
+end

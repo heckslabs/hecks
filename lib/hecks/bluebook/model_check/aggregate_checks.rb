@@ -75,12 +75,14 @@ module Hecks
         end
 
         # The commands that set the fewest of the aggregate's own fields are the likeliest to
-        # belong to another aggregate, so the message names them.
+        # belong to another aggregate, so the message names them; of those setting as few, the
+        # first declared, so the clause reads the same in every run and in the Rust check.
         #
         # @return [String] a clause naming those commands, or an empty string if none set a field
         def loosest_commands_hint(aggregate)
-          loosest = aggregate.commands.reject { |command| fields_set_by(command).empty? }
-                             .min_by(SUGGESTED_COMMANDS) { |command| fields_set_by(command).size }
+          setting = aggregate.commands.reject { |command| fields_set_by(command).empty? }
+          loosest = setting.each_with_index.min_by(SUGGESTED_COMMANDS) { |command, at| [fields_set_by(command).size, at] }
+                           .map(&:first)
           return "" if loosest.empty?
 
           "; the commands setting the fewest fields are #{loosest.map(&:hecks_name).join(", ")}"

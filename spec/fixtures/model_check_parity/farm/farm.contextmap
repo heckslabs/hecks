@@ -1,0 +1,9 @@
+Hecks.context_map "Farm" do
+  context "Farm"
+  context "Market"
+  context "Governance"
+
+  relate "Governance" => "Farm", as: :conformist
+  relate "Farm" => "Market", as: :conformist
+  separate_ways "Market", "Governance"
+end

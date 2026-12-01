@@ -1,0 +1,9 @@
+Hecks.context_map "Shop" do
+  context "Shop"
+  context "Billing"
+  context "Ledger"
+
+  relate "Billing" => "Shop", as: :conformist
+  relate "Shop" => "Billing", as: :conformist, published: %w[Nope]
+  relate "Ledger" => "Shop", as: :customer_supplier, accepted_findings: { context_cycle: "probe" }
+end

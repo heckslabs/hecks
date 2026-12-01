@@ -1,0 +1,3 @@
+Hecks.hecksagon "Plant" do
+  Plant::Bloom.persisted_by("Heki")
+end

@@ -1,0 +1,15 @@
+Hecks.hecksagon "Tally" do
+  attaches "Governance"
+
+  Tally::Count.port "Teller" do
+    asks "Tell", to: Count do
+      attribute :name, CountName
+      answers "Told"
+      refuses "NotTold"
+    end
+  end
+
+  Tally::Count.port "Totals" do
+    answers_query "Total"
+  end
+end

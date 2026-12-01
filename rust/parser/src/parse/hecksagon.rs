@@ -23,6 +23,62 @@ pub struct Attached {
     pub vendored: Vec<String>,
     /// `attaches "name", acts_as: "Role"`: the attachment's name and its role.
     pub acts_as: Vec<(String, String)>,
+    /// Every `attaches` name in file order, gem and vendored alike, with whether it is vendored.
+    pub attachments: Vec<(String, bool)>,
+    /// `subscribe "Context.Event"`: each subscribed event, in file order.
+    pub subscriptions: Vec<String>,
+    /// `translates "Name"`: each translating policy's name, in file order.
+    pub translates: Vec<String>,
+    /// Each adapter bind (`persisted_by "Heki"`, `Domain::Aggregate.persisted_by("Heki")`), as
+    /// the aggregate it names (none for a domain default), its verb, and its first argument's text.
+    pub binds: Vec<Bind>,
+    /// `port "Name" do ... end` at the hecksagon's root: a port of the bluebook as a whole.
+    pub root_ports: Vec<ir::DomainPort>,
+    /// `Other::Aggregate.port "Name"` in another domain's block: the domain, the aggregate and
+    /// the port, which attach to that domain's bluebook.
+    pub foreign_ports: Vec<(String, String, ir::DomainPort)>,
+}
+
+/// One adapter bind a hecksagon declares: `aggregate` is `None` for a domain-wide bind.
+#[derive(Debug, Clone, Default)]
+pub struct Bind {
+    pub aggregate: Option<String>,
+    pub verb: String,
+    pub adapter: String,
+    /// The bind's `port:` argument, which `ask_via` names.
+    pub port: Option<String>,
+}
+
+/// The first argument of a dropped bind, as text: a quoted string's content, else its spelling.
+fn first_argument_text(args: &str) -> String {
+    let trimmed = args.trim().trim_start_matches('(').trim_end_matches(')');
+    crate::ruby_value::split_items(trimmed)
+        .into_iter()
+        .next()
+        .map(|item| match crate::ruby_value::read(&item) {
+            crate::ruby_value::Value::Str(text) | crate::ruby_value::Value::Symbol(text) => text,
+            other => crate::ruby_value::to_s(&other),
+        })
+        .unwrap_or_default()
+}
+
+/// A dropped bind's `port:` argument, when it names one.
+fn port_argument(args: &str) -> Option<String> {
+    let trimmed = args.trim().trim_start_matches('(').trim_end_matches(')');
+    crate::ruby_value::split_items(trimmed)
+        .into_iter()
+        .find_map(|item| {
+            let (name, value) = item.split_once(':')?;
+            if name.trim() != "port" {
+                return None;
+            }
+            match crate::ruby_value::read(value.trim()) {
+                crate::ruby_value::Value::Str(text) | crate::ruby_value::Value::Symbol(text) => {
+                    Some(text)
+                }
+                _ => None,
+            }
+        })
 }
 
 /// Applies a `.hecksagon` body onto an already-built `ir::Bluebook`, attaching
@@ -67,6 +123,7 @@ pub fn apply(
                 receiver,
                 rest,
                 bluebook,
+                attached,
                 require_matching_aggregate,
             )?;
             continue;
@@ -101,6 +158,12 @@ pub fn apply(
                         format!("`{}` was removed in 3.4.0; use `{instead}`", call.word),
                     ));
                 }
+                attached.binds.push(Bind {
+                    aggregate: None,
+                    verb: call.word.clone(),
+                    adapter: first_argument_text(&call.args),
+                    port: port_argument(&call.args),
+                });
                 *pos += 1;
                 if matches!(call.opener, Opener::DoBlock { .. }) {
                     skip_dropped_body(file, lines, pos)?;
@@ -117,7 +180,8 @@ pub fn apply(
                 "port" => {
                     let name =
                         super::positional_text(file, gated.line.number, "port", &gated.args, 1)?;
-                    let _ = domain_port::parse_body(file, lines, pos, &name, None)?;
+                    let built = domain_port::parse_body(file, lines, pos, &name, None)?;
+                    attached.root_ports.push(built);
                 }
                 // A cross-domain reaction wired here instead of the `.bluebook`; builds the same
                 // `ir::Policy`, pushed after every policy the sibling file contributed.
@@ -131,8 +195,18 @@ pub fn apply(
                     )?;
                     let built = policy::parse_body(file, lines, pos, &name)?;
                     bluebook.policies.push(built);
+                    attached.translates.push(name);
                 }
-                "subscribe" => {}
+                "subscribe" => {
+                    let event = super::positional_text(
+                        file,
+                        gated.line.number,
+                        "subscribe",
+                        &gated.args,
+                        1,
+                    )?;
+                    attached.subscriptions.push(event);
+                }
                 // One word for a bluebook the gem carries and for a vendored package; a binding
                 // fact collected for `resolve`, absent from `ir.json`. Only `from: :vendor`
                 // is admitted as a source, and anything else is refused.
@@ -148,8 +222,14 @@ pub fn apply(
                         attached.acts_as.push((name.clone(), role));
                     }
                     match super::named_symbol(&gated.args, "from").as_deref() {
-                        None => attached.gem.push(name),
-                        Some("vendor") => attached.vendored.push(name),
+                        None => {
+                            attached.attachments.push((name.clone(), false));
+                            attached.gem.push(name);
+                        }
+                        Some("vendor") => {
+                            attached.attachments.push((name.clone(), true));
+                            attached.vendored.push(name);
+                        }
                         Some(other) => {
                             return Err(Diagnostic::new(
                                 file,
@@ -188,6 +268,7 @@ fn apply_aggregate_qualified(
     receiver: &str,
     rest: &str,
     bluebook: &mut ir::Bluebook,
+    attached: &mut Attached,
     require_matching_aggregate: bool,
 ) -> ParseResult<()> {
     let synthetic = SourceLine {
@@ -207,6 +288,12 @@ fn apply_aggregate_qualified(
     };
 
     if call.word != "port" {
+        attached.binds.push(Bind {
+            aggregate: Some(receiver.rsplit("::").next().unwrap_or(receiver).to_string()),
+            verb: call.word.clone(),
+            adapter: first_argument_text(&call.args),
+            port: port_argument(&call.args),
+        });
         if matches!(call.opener, Opener::DoBlock { .. }) {
             skip_dropped_body(file, lines, pos)?;
         }
@@ -220,6 +307,17 @@ fn apply_aggregate_qualified(
 
     let aggregate_name = receiver.rsplit("::").next().unwrap_or(receiver);
     let built = domain_port::parse_body(file, lines, pos, &port_name, Some(aggregate_name))?;
+
+    // `Deploy::Tenant.port` inside the Hecks block names Deploy's aggregate, not Hecks's.
+    let segments: Vec<&str> = receiver.split("::").collect();
+    if let [.., domain, _] = segments.as_slice() {
+        if !bluebook.name.is_empty() && *domain != bluebook.name {
+            attached
+                .foreign_ports
+                .push(((*domain).to_string(), aggregate_name.to_string(), built));
+            return Ok(());
+        }
+    }
 
     let found = bluebook
         .aggregates

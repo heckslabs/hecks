@@ -37,6 +37,10 @@ ENV["HECKS_NO_RESIDENT"] = "1"
 # main checkout's launcher, which would put the spec's stand-in runs into the owner's live ledgers.
 ENV["HECKS_WRITES_LOCAL"] = "1"
 
+# The model check specs hold the Ruby check to what it reports, whether or not a `hecks-parse`
+# is built; spec/model_check_native_parity_spec.rb holds the Rust check to the same reports.
+ENV["HECKS_MODEL_CHECK"] ||= "ruby"
+
 # libpq probes macOS Kerberos on a first connection and a child that forked without exec can crash
 # there; a spec's subprocesses never need that service, so none of them takes that path.
 ENV["PGGSSENCMODE"] = "disable"

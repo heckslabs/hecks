@@ -1,0 +1,60 @@
+Hecks.bluebook "Tally" do
+  vision "A probe of ports, queries and timeout rows."
+
+  aggregate "Count" do
+    description "One count."
+    attribute :name, CountName
+    identified_by :name
+
+    value_object "CountName" do
+      attribute :value, String, matches: :present
+    end
+
+    value_object "StallKind" do
+      attribute :kind,      String
+      attribute :aggregate, String
+      attribute :state,     String
+      attribute :opens,     String
+      attribute :closes,    String
+
+      member kind: "counting", aggregate: "Tally::Count", state: "counting", opens: "CountStarted", closes: "CountDone"
+    end
+
+    lifecycle :status, default: "counting" do
+      transition "Finish" => "done", from: "counting"
+      transition "Drop" => "dropped", from: "counting"
+      mark :terminal, "done", "dropped"
+    end
+
+    command "Start" do
+      role "Operator"
+      goal "Start a count"
+      attribute :name, CountName, sets: true
+      emits CountStarted
+    end
+
+    command "Finish" do
+      role "Operator"
+      goal "Finish it"
+      reference_to Count
+      emits CountDone
+    end
+
+    command "Drop" do
+      role "Operator"
+      goal "Drop it"
+      reference_to Count
+      emits CountDropped
+    end
+
+    query "Total" do
+      description "Every count."
+      order_by :name
+    end
+  end
+
+  policy "TellOnStart" do
+    on      "Count.CountStarted"
+    trigger Count::Teller::Tell
+  end
+end
