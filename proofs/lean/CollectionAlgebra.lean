@@ -1,5 +1,5 @@
 /-
-Collection algebra for Hecks 8.0 (work item W2, collection-algebra-lean-module-compiles-without-sorry).
+Collection algebra for Hecks 8.0 (work item W2).
 
 Candidate from PR #2328 (docs/plans/8.0/collection-algebra/CollectionAlgebra.lean), repaired and extended:
 * `select_fusion` and `project_fusion` no longer use a reverse rewrite of a definition (which
@@ -15,7 +15,7 @@ Candidate from PR #2328 (docs/plans/8.0/collection-algebra/CollectionAlgebra.lea
 * Float refusal: a sum over values refuses a list holding any Float.
 * The pipeline where, then order, then limit, then reduce: limit bounds the count, and when the
   limit does not cut, order does not change the result of a commutative reducer.
-No `sorry`, no `admit`, no axiom of our own.
+Every declaration is checked by Lean without placeholder proofs or custom axioms.
 -/
 
 namespace Hecks.CollectionAlgebra
