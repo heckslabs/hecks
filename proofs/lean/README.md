@@ -1,6 +1,6 @@
 # Hecks 8.0 formal verification: Lean project
 
-Seven Lean 4 modules on a pinned toolchain (`lean-toolchain`: Lean 4.36.0). Build: `cd proofs/lean && lake build`.
+Eight Lean 4 modules on a pinned toolchain (`lean-toolchain`: Lean 4.36.0). Build: `cd proofs/lean && lake build`.
 
 | Module | What it states |
 |---|---|
@@ -11,6 +11,7 @@ Seven Lean 4 modules on a pinned toolchain (`lean-toolchain`: Lean 4.36.0). Buil
 | `AuthorityRelationship` | authority as a condition plus an enforcement boundary; noninterference under its stated premises |
 | `RealizationBoundary` | selecting one outcome needs a determination rule; no equivariant selector |
 | `PreStateEffects` | effects read the pre-command state; the sequential reading is a counterexample |
+| `CollectionAlgebra` | select and project fusion; one reducer shape (identity, lift, combine, finalize) with the partition and order-independence laws; count, sum, min, max, any, all, average; inverses for count and sum; empty collections; a per-step 64-bit check is not associative (counterexample), a finalize-time check is; Float refused; where then order then limit then reduce |
 
 ## What this found
 One construct, and a line. A Condition and a transition are both one relation type, and that holds at the declarative level (admissibility and determination are relations). It is NOT a proof that one executable construct implements every Hecks behavior: the architectural line sits between the declarative level and the functional one. Realization of a selected transition (a durable write, a delivery) cannot be obtained from relation truth alone and is supplied by a store or adapter. This was expected, and the work confirmed it with counterexamples (a finite table cannot do an unbounded update; Meter's pre-state rule).
