@@ -57,6 +57,13 @@ RSpec.describe Hecks::Adapters::WorkShow do
     expect { show(items, "nope") }.to raise_error(Hecks::Adapters::ConsoleCapture::Failure, "no work item nope")
   end
 
+  it "answers the detail and the dated notes apart", :aggregate_failures do
+    noted = item("n", "planned", []).merge(detail: "why", notes: [Word.new("2026-11-20: waits")])
+    found = shown([noted], "n")
+
+    expect(found.values_at("detail", "notes")).to eq(["why", ["2026-11-20: waits"]])
+  end
+
   it "accepts the key wrapped as a value" do
     expect(show(items, "c")[:text]).to include('"work": "c"')
   end

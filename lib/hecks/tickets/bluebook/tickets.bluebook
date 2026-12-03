@@ -922,6 +922,8 @@ Hecks.bluebook "Tickets" do
     # What the coder who released the item did, left and watched: the next session reads it. A
     # release sets it, a finish clears it, and a start leaves it.
     attribute :wrap_up, WorkText, optional: true
+    # The dated notes `Note` appended to the detail, each on its own, so a reader gets them apart.
+    attribute :notes, list_of(WorkText), optional: true
     # When the session reported done, and when the item was done, in seconds since the epoch (0
     # until it happens): the landing latency is the second less the first.
     attribute :reported_done_at, StampedAt, optional: true
@@ -1167,10 +1169,11 @@ Hecks.bluebook "Tickets" do
 
     command "Annotate" do
       role "System"
-      goal "Replace an open work item's detail with the one the WorkNotes port composed"
+      goal "Replace an open work item's detail and notes with the ones the WorkNotes port composed"
 
       reference_to Work
       attribute :detail, WorkText, sets: true
+      attribute :notes,  list_of(WorkText), optional: true, sets: true, default: []
 
       emits "WorkNoted"
     end
@@ -1766,10 +1769,10 @@ Hecks.bluebook "Tickets" do
       returns Document
     end
 
-    # One work item read whole, never written: the adapter prints its status, claimant, area and the
-    # started work items whose claimed area meets it.
+    # One work item read whole, never written: the adapter prints its status, claimant, area, detail
+    # and notes, and the started work items whose claimed area meets it.
     query "Show" do
-      description "One work item as JSON: its status, claimed_by, area and the started work items whose claimed area overlaps it. Read-only."
+      description "One work item as JSON: its status, claimed_by, area, detail and dated notes, and the started work items whose claimed area overlaps it. Read-only."
       attribute :work, String
       returns Document
     end
@@ -2108,7 +2111,7 @@ Hecks.bluebook "Tickets" do
   policy "AnnotateWorkWhenNoteComposed" do
     on      "Work.NoteComposed"
     acts_as "System"
-    trigger Work::Annotate, with: { work: :work, detail: :detail }
+    trigger Work::Annotate, with: { work: :work, detail: :detail, notes: :notes }
   end
 
   policy "CheckLandingWhenFinishRequested" do
