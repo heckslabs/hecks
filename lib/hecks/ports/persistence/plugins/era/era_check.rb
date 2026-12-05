@@ -94,9 +94,8 @@ module Hecks
       # @return [Boolean] true when some line, after leading whitespace, starts with
       #   `Hecks.bluebook` followed by that quoted name
       def declares_bluebook?(path, bluebook_name)
-        File.foreach(path, encoding: "UTF-8").any? do |line|
-          line.match?(/\A\s*Hecks\.bluebook\s+#{Regexp.escape(bluebook_name.inspect)}/)
-        end
+        opening = /\A\s*Hecks\.bluebook\s+#{Regexp.escape(bluebook_name.inspect)}/
+        File.foreach(path, encoding: "UTF-8").any? { |line| line.match?(opening) }
       end
 
       # Picks the files to read for a bluebook no file in the domain directory declares.
