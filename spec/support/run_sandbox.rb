@@ -50,6 +50,7 @@ module RunSandbox
       PARTS.each { |part| reset(path(part)) }
       pin!
       variables.each { |name, value| ENV[name] = value }
+      forget_cache_root
     end
 
     # Puts the variables back to what they were when the run was armed.
@@ -60,6 +61,7 @@ module RunSandbox
 
       (variables.keys + pins.keys + PINNED).uniq.each { |name| restore(name) }
       @saved = nil
+      forget_cache_root
     end
 
     # @param path [String] a path
@@ -104,6 +106,10 @@ module RunSandbox
     end
 
     def retire(dir) = FileUtils.rm_rf(dir)
+
+    # A process that booted Hecks before the run, as the launcher does, has resolved its cache root
+    # from the variables of that moment; it is resolved again from the ones that stand now.
+    def forget_cache_root = (Hecks::CacheDir.reset! if defined?(Hecks::CacheDir))
 
     # A forked child inherits the hook and must not remove the root its parent still uses.
     def retire_at_exit(dir, owner)
