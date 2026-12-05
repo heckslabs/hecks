@@ -73,6 +73,8 @@ RSpec.describe "the era check at boot" do
     Hecks::Runtime::RevisionCheck.source_text_for(Struct.new(:name).new(name), directory)
   end
 
+  def declares?(path, name) = Hecks::Runtime::RevisionCheck.declares_bluebook?(path, name)
+
   # The production container runs with no locale, so the default external encoding is us-ASCII.
   def with_us_ascii_default_encoding
     previous_external = Encoding.default_external
@@ -118,6 +120,14 @@ RSpec.describe "the era check at boot" do
     File.write(File.join(root, "tickets.hecksagon"), "# wiring only\n")
 
     expect(source_text_for("Tickets", root)).to eq(tickets_source)
+  end
+
+  it "takes only a file whose own line opens the named bluebook", :aggregate_failures do
+    File.write(File.join(root, "a.bluebook"), "# Hecks.bluebook \"Shaped\"\n  Hecks.bluebook \"ShapedToo\" do\nend\n")
+    File.write(File.join(root, "b.bluebook"), "  Hecks.bluebook  \"Shaped\" do\nend\n")
+
+    expect(declares?(File.join(root, "a.bluebook"), "Shaped")).to be(false)
+    expect(declares?(File.join(root, "b.bluebook"), "Shaped")).to be(true)
   end
 
   it "holds nothing for an adapter that has no eras, and never refuses its drift", :aggregate_failures do
