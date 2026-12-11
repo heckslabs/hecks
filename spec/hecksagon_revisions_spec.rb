@@ -1,7 +1,8 @@
 require "spec_helper"
 require "tmpdir"
 
-# `revisions`, the hecksagon word that keeps schema revisions (ADR 0182). It is for Postgres and Heki.
+# `revisions`, the hecksagon word that keeps schema revisions (ADR 0182). It is for Postgres and
+# Heki.
 RSpec.describe "revisions, the hecksagon word for schema revisions" do
   def bluebook_text
     <<~RUBY

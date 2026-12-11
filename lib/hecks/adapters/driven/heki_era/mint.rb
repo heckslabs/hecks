@@ -19,7 +19,8 @@ module Hecks
       class Mint
         # @param dir [String] the Heki directory
         # @param bluebook [Bluebook::Declaration] the current bluebook
-        # @param edge [Bluebook::Translation, Translation::ImplicitEdge] the edge leaving the latest era
+        # @param edge [Bluebook::Translation, Translation::ImplicitEdge] the edge leaving the latest
+        #   era
         # @param latest [Hash] the latest held era
         def initialize(dir:, bluebook:, edge:, latest:)
           @dir = dir
@@ -30,9 +31,11 @@ module Hecks
 
         # Translates every governed store and returns once the files are in the new shape.
         #
-        # @return [Array<Stores>] the stores an aggregate's rename left under their old name, for the
+        # @return [Array<Stores>] the stores an aggregate's rename left under their old name, for
+        #   the
         #   caller to remove once the era is held
-        # @raise [Runtime::WiringError] when the audit refuses the translation or a convert has no mapping
+        # @raise [Runtime::WiringError] when the audit refuses the translation or a convert has no
+        #   mapping
         def run!
           restore_interrupted!
           plans = @bluebook.aggregates.filter_map { |aggregate| plan_for(aggregate) }
@@ -54,7 +57,8 @@ module Hecks
 
         def archive_dir = File.join(@dir, "eras", Naming.snake(@bluebook.name), "era-#{@latest[:ordinal]}")
 
-        # What an aggregate's stores become: nil when the edge says nothing of it, so its files stay.
+        # What an aggregate's stores become: nil when the edge says nothing of it, so its files
+        # stay.
         def plan_for(aggregate)
           declared = @edge.for_aggregate(aggregate.name)
           rules = Ports::Persistence::Lineage.from_declared(declared, aggregate.name)

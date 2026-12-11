@@ -30,7 +30,8 @@ module Hecks
         # @param registry [Runtime::Registry] the booting registry
         # @param bluebook [Bluebook::Declaration] the bluebook as it stands
         # @param current_text [String] its source text
-        # @param settings [Hash{Symbol, String => Object}] persistence settings; `dir` and `mint_eras`
+        # @param settings [Hash{Symbol, String => Object}] persistence settings; `dir` and
+        #   `mint_eras`
         # @param directory [String, nil] the domain's bluebook directory, unused here
         # @return [Integer] the era this boot reads
         # @raise [Runtime::WiringError] when the boot is refused
@@ -47,7 +48,8 @@ module Hecks
           Gate.status(registry: registry, bluebook: bluebook, dir: ledger_dir(settings, registry.root))
         end
 
-        # @return [String] the absolute directory the settings name, `data` under the root by default
+        # @return [String] the absolute directory the settings name, `data` under the root by
+        #   default
         def ledger_dir(settings, root)
           declared = (IndifferentKey.read(settings, :dir) || "data").to_s
           declared.start_with?("/") ? declared : File.join(root || Dir.pwd, declared)
@@ -73,7 +75,7 @@ module Hecks
         @superseded_by = IndifferentKey.read(settings, :superseded_by)
       end
 
-      # Journals an entry, unless this store's era is no longer the ledger's latest.
+      # Journals an entry only while this store's era is the ledger's latest.
       #
       # @param entry [Ports::Persistence::Entry] the save or delete to journal
       # @return [Ports::Persistence::Entry] `entry`, unchanged

@@ -36,7 +36,8 @@ module Hecks
         # @param dir [String] the absolute Heki directory
         # @param settings [Hash] the persistence settings; `mint_eras` is read
         # @return [Integer] the era this boot reads
-        # @raise [Runtime::WiringError] when the shape changed and no edge covers it, the world forbids
+        # @raise [Runtime::WiringError] when the shape changed and no edge covers it, the world
+        #   forbids
         #   the mint, a held text was edited, or the audit refuses the records
         def check!(registry:, bluebook:, current_text:, dir:, settings:)
           ledger = Ledger.new(dir, bluebook.name)
