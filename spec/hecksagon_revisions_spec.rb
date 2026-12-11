@@ -1,7 +1,7 @@
 require "spec_helper"
 require "tmpdir"
 
-# `revisions`, the hecksagon word that keeps schema revisions (ADR 0182). It is for Postgres only.
+# `revisions`, the hecksagon word that keeps schema revisions (ADR 0182). It is for Postgres and Heki.
 RSpec.describe "revisions, the hecksagon word for schema revisions" do
   def bluebook_text
     <<~RUBY
@@ -47,7 +47,7 @@ RSpec.describe "revisions, the hecksagon word for schema revisions" do
   it "refuses at boot on Memory, naming the adapters that can keep revisions" do
     expect { boot_with("  revisions true") }
       .to raise_error(Hecks::Runtime::WiringError,
-                      /sets revisions, but its persistence adapter is Memory — revisions need one of Postgres\z/)
+                      /sets revisions, but its persistence adapter is Memory — revisions need one of Postgres, Heki\z/)
   end
 
   # The Lending bluebook with a first aggregate, `Note`, shaped like `Loan`.
