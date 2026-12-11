@@ -69,7 +69,7 @@ module Hecks
           @inline_reactions = on ? true : false
         end
 
-        # Chooses the Postgres layout for this domain: `revisions true` keeps schema revisions,
+        # Chooses the revision layout for this domain (Postgres or Heki): `revisions true` keeps schema revisions,
         # and leaving it out or `false` keeps the table layout (ADR 0182).
         #
         # @param on [Boolean] whether to keep revisions

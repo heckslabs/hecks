@@ -1,4 +1,9 @@
 Hecks.adapter "Heki" do
   port   "persistence"
   field  :dir, default: "data"
+  # Only the revision layout (`revisions true`) reads these two; without it a world setting one is
+  # refused (`Ports::Persistence::Layout`). `mint_eras false` forbids this copy to move the files
+  # to a newer storage shape at boot; unset allows it. `mints_era` is as Postgres's.
+  field  :mint_eras
+  field  :mints_era
 end

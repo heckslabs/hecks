@@ -1,6 +1,7 @@
 require "hecks"
 require "hecks/adapters/driven/heki_era"
 require "tmpdir"
+require "fileutils"
 
 # A hecksagon that says `revisions true` and binds Heki boots: the revisions rule names Heki beside
 # Postgres as an adapter that keeps schema revisions.
@@ -32,7 +33,10 @@ RSpec.describe "revisions on Heki" do
     RUBY
   end
 
-  def boot_in(dir, adapter: "Heki")
+  # The domain lives in `<root>/bluebook`, and Heki keeps its files in `<root>/data`.
+  def boot_in(root, adapter: "Heki")
+    dir = File.join(root, "bluebook")
+    FileUtils.mkdir_p(dir)
     File.write(File.join(dir, "lending.bluebook"), bluebook_text)
     File.write(File.join(dir, "lending.hecksagon"),
                "Hecks.hecksagon \"Lending\" do\n  Lending::Loan.persisted_by(\"#{adapter}\")\n  revisions true\nend\n")
@@ -44,18 +48,18 @@ RSpec.describe "revisions on Heki" do
   end
 
   it "boots, and holds the domain's first era beside its data" do
-    Dir.mktmpdir("heki-revisions") do |dir|
-      runtime = boot_in(dir)
+    Dir.mktmpdir("heki-revisions") do |root|
+      runtime = boot_in(root)
 
       expect(runtime.registry.hecksagon("Lending").revisions?).to be(true)
       expect(runtime.registry.resolved_eras["Lending"]).to eq(1)
-      expect(Dir[File.join(dir, "data", "*.eras.json")]).not_to be_empty
+      expect(Dir[File.join(root, "data", "*.eras.json")]).not_to be_empty
     end
   end
 
   it "still refuses Memory, naming Postgres and Heki" do
-    Dir.mktmpdir("heki-revisions") do |dir|
-      expect { boot_in(dir, adapter: "Memory") }
+    Dir.mktmpdir("heki-revisions") do |root|
+      expect { boot_in(root, adapter: "Memory") }
         .to raise_error(Hecks::Runtime::WiringError, /revisions need one of Postgres, Heki\z/)
     end
   end

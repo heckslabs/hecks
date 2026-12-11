@@ -260,9 +260,12 @@ wiring = Hecks::Bluebook::Hecksagon.new(domain: "Lending", driving: %w[Mcp Cli])
 `revisions` — fills `revisions`
 <!-- generated:end -->
 
-Keeps schema revisions. It is for Postgres only: a hecksagon whose domain binds a Postgres
-adapter keeps every schema revision in its store, and any other adapter refuses the word at
-boot and names the adapters that can hold revisions (ADR 0182).
+Keeps schema revisions. It is for Postgres and Heki: a hecksagon whose domain binds a Postgres
+adapter keeps every schema revision in its database, and one that binds Heki keeps them in an
+era ledger (`<domain>.eras.json`) beside its `.heki` files. A changed shape mints a new era only
+through a translation edge in `translations/`, records written in an older shape read through
+the edge, and a checkout of an older era reads but cannot write. Any other adapter refuses the
+word at boot and names the adapters that can hold revisions (ADR 0182).
 
 ```ruby
 wiring = Hecks::Bluebook::Hecksagon.new(domain: "Lending", revisions: true)

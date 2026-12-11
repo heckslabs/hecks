@@ -4,9 +4,10 @@ module Hecks
       # The revisions check a loaded hecksagon owes: `revisions true` needs a persistence
       # adapter that can hold them. Mixed into {Verification}.
       module RevisionsRule
-        # `revisions true` keeps schema revisions in Postgres only; on any other adapter it would
-        # silently keep none, so the boot refuses it and names the adapters that can hold them.
-        REVISIONS_ADAPTERS = %w[Postgres].freeze
+        # `revisions true` keeps schema revisions in Postgres, in its database, and in Heki, in the
+        # ledger beside its files; on any other adapter it would silently keep none, so the boot
+        # refuses it and names the adapters that can hold them.
+        REVISIONS_ADAPTERS = %w[Postgres Heki].freeze
 
         private
 

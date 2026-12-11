@@ -126,7 +126,7 @@ RSpec.describe Hecks::Adapters::HekiEra do
       registry = boot(shape_v2, translation_source: edge_v1_to_v2)
 
       state = adapter_for(registry).find("main").state
-      expect(state[:amount]).to eq("cents" => 500)
+      expect(state[:amount].cents).to eq(500)
       expect(state).not_to have_key(:cost)
     end
 

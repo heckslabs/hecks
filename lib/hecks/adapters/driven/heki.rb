@@ -27,6 +27,18 @@ module Hecks
 
       attr_reader :aggregate, :path, :events
 
+      # The class that keeps a domain's records in the layout its hecksagon chose: this one, unless
+      # the hecksagon says `revisions true`, which keeps the era ledger beside the files (ADR 0182).
+      #
+      # @param revisions [Boolean] whether the domain's hecksagon says `revisions true`
+      # @return [Class] this class, or the revision layout's
+      def self.layout_class(revisions:)
+        return self unless revisions
+
+        require_relative "heki_era"
+        Adapters::HekiEra
+      end
+
       # @param aggregate [Bluebook::Aggregate] the aggregate this store persists
       # @param settings [Hash] adapter settings; `dir:`/`"dir"` (a storage directory, `"data"`
       #   by default) and `domain:`/`"domain"` (the saga-persistence scope, defaulting to

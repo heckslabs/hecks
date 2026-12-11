@@ -1,5 +1,3 @@
-require "tempfile"
-
 require_relative "lineage_manager/era_resolver"
 require_relative "lineage_manager/minter"
 require_relative "lineage_manager/merge_coordinator"
@@ -94,22 +92,6 @@ module Hecks
           raise Runtime::WiringError,
                 "cannot boot #{bluebook.name}: the edge chain is broken at era #{index + 1} — no translation " \
                 "leads #{from} to #{to}; restore bluebook/translations/"
-        end
-
-        # Parses a held era's bluebook text into a throwaway registry, not the live one.
-        #
-        # The predicate extractor reads source from disk, so the text goes through a scratch file.
-        #
-        # @param source [String] bluebook source text from `hecks_eras.held_text`
-        # @return [Bluebook::Declaration, nil] the first bluebook the text declares
-        # @raise [Bluebook::DSL::Malformed] if the text parses under neither grammar
-        def shadow(source)
-          file = Tempfile.new(["hecks-era-", ".bluebook"])
-          file.write(source)
-          file.flush
-          Runtime::RevisionGuard.shadow_parse(source, file.path)
-        ensure
-          file&.close!
         end
       end
     end
