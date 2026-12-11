@@ -11370,7 +11370,9 @@
       "name": "Heki",
       "port": "persistence",
       "fields": [
-        "dir"
+        "dir",
+        "mint_eras",
+        "mints_era"
       ],
       "secrets": [
 
