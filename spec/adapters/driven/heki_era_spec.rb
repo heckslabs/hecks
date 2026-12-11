@@ -83,13 +83,13 @@ RSpec.describe Hecks::Adapters::HekiEra do
     expect(described_class.lineage_capable?).to be(true)
   end
 
-  it "is the class Heki's layout picks for a domain whose hecksagon says revisions true" do
+  it "is the class Heki's layout picks for a domain whose hecksagon says revisions true", :aggregate_failures do
     expect(Hecks::Adapters::Heki.layout_class(revisions: true)).to eq(described_class)
     expect(Hecks::Adapters::Heki.layout_class(revisions: false)).to eq(Hecks::Adapters::Heki)
   end
 
   describe "the first boot" do
-    it "holds era 1 in the store, beside the data" do
+    it "holds era 1 in the store, beside the data", :aggregate_failures do
       registry = boot(shape_v1)
 
       expect(registry.resolved_eras["Ledger"]).to eq(1)
@@ -109,20 +109,20 @@ RSpec.describe Hecks::Adapters::HekiEra do
       adapter_for(registry).save(acct(registry, :cost))
     end
 
-    it "is refused when no translation edge covers it, and the store stays in era 1" do
+    it "is refused when no translation edge covers it, and the store stays in era 1", :aggregate_failures do
       expect { boot(shape_v2) }
         .to raise_error(Hecks::Runtime::WiringError, /cannot boot Ledger.*no translation edge/m)
       expect(JSON.parse(File.read(ledger_file)).fetch("eras").size).to eq(1)
     end
 
-    it "mints era 2 through a translation edge" do
+    it "mints era 2 through a translation edge", :aggregate_failures do
       registry = boot(shape_v2, translation_source: edge_v1_to_v2)
 
       expect(registry.resolved_eras["Ledger"]).to eq(2)
       expect(JSON.parse(File.read(ledger_file)).fetch("eras").map { |era| era["ordinal"] }).to eq([1, 2])
     end
 
-    it "reads the records written in era 1 through the edge" do
+    it "reads the records written in era 1 through the edge", :aggregate_failures do
       registry = boot(shape_v2, translation_source: edge_v1_to_v2)
 
       state = adapter_for(registry).find("main").state
@@ -151,7 +151,7 @@ RSpec.describe Hecks::Adapters::HekiEra do
         .to raise_error(Hecks::Runtime::WiringError, /superseded/)
     end
 
-    it "refuses a write from a checkout booted on an older era's shape, and still reads" do
+    it "refuses a write from a checkout booted on an older era's shape, and still reads", :aggregate_failures do
       old = boot(shape_v1)
       adapter_for(old).save(acct(old, :cost))
       boot(shape_v2, translation_source: edge_v1_to_v2)

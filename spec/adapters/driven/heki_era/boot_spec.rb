@@ -47,7 +47,7 @@ RSpec.describe "revisions on Heki" do
     expect(Hecks::Runtime::Registry::RevisionsRule::REVISIONS_ADAPTERS).to include("Postgres", "Heki")
   end
 
-  it "boots, and holds the domain's first era beside its data" do
+  it "boots, and holds the domain's first era beside its data", :aggregate_failures do
     Dir.mktmpdir("heki-revisions") do |root|
       runtime = boot_in(root)
 

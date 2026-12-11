@@ -34,7 +34,7 @@ module Hecks
         # @param directory [String, nil] the domain's bluebook directory, unused here
         # @return [Integer] the era this boot reads
         # @raise [Runtime::WiringError] when the boot is refused
-        def era_check!(registry:, bluebook:, current_text:, settings:, directory: nil) # rubocop:disable Lint/UnusedMethodArgument
+        def era_check!(registry:, bluebook:, current_text:, settings:, directory: nil)
           Ports::Persistence::MintDoor.check!(bluebook, settings)
           Gate.check!(registry: registry, bluebook: bluebook, current_text: current_text,
                       dir: ledger_dir(settings, registry.root), settings: settings)
@@ -43,7 +43,7 @@ module Hecks
         # What a boot of this bluebook would resolve, read from the ledger and writing nothing.
         #
         # @return [Runtime::RevisionResolution::Answer]
-        def era_status(registry:, bluebook:, settings:, directory: nil) # rubocop:disable Lint/UnusedMethodArgument
+        def era_status(registry:, bluebook:, settings:, directory: nil)
           Gate.status(registry: registry, bluebook: bluebook, dir: ledger_dir(settings, registry.root))
         end
 

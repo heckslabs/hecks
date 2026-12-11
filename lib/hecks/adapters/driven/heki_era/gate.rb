@@ -22,6 +22,9 @@ module Hecks
         SCAFFOLD = "write the edge in bluebook/translations/ (hecks SchemaRevision.scaffold_translation " \
                    "domain.value=… writes it), then boot again".freeze
 
+        # One boot, carried through the resolution so each step is handed what it needs.
+        Boot = Struct.new(:ledger, :registry, :bluebook, :text, :dir, :settings, :translations)
+
         module_function
 
         # Resolves this boot's era and records it on the registry, minting the next one when an
@@ -37,11 +40,10 @@ module Hecks
         #   the mint, a held text was edited, or the audit refuses the records
         def check!(registry:, bluebook:, current_text:, dir:, settings:)
           ledger = Ledger.new(dir, bluebook.name)
+          boot = Boot.new(ledger, registry, bluebook, current_text, dir, settings, registry.translations)
           ledger.exclusive do
             held = ledger.eras
-            ordinal = held.empty? ? hold_first!(ledger, bluebook, current_text) : resolve!(
-              ledger, registry, bluebook, current_text, dir, held, settings
-            )
+            ordinal = held.empty? ? hold_first!(ledger, bluebook, current_text) : resolve!(boot, held)
             record(registry, bluebook, ledger, ordinal)
           end
         end
@@ -64,29 +66,36 @@ module Hecks
 
         # The era an existing ledger gives this shape: the one that holds it, else the one a mint
         # makes. A superseded shape reads its own era and the registry notes the era above it.
-        def resolve!(ledger, registry, bluebook, text, dir, held, settings)
-          answer = Runtime::RevisionResolution.resolve(eras: held, bluebook: bluebook,
-                                                       translations: registry.translations, directory: dir) { 0 }
+        def resolve!(boot, held)
+          answer = Runtime::RevisionResolution.resolve(eras: held, bluebook: boot.bluebook,
+                                                       translations: boot.translations,
+                                                       directory: boot.dir) { 0 }
           return answer.ordinal if answer.matched?
 
-          refuse_uncovered!(bluebook, answer) unless answer.status == "behind"
-          refuse_unpermitted!(bluebook, answer) unless permitted?(settings)
-          mint!(ledger, registry, bluebook, text, dir, answer)
+          refuse_uncovered!(boot.bluebook, answer) unless answer.status == "behind"
+          refuse_unpermitted!(boot.bluebook, answer) unless permitted?(boot.settings)
+          mint!(boot, answer)
         end
 
-        def mint!(ledger, registry, bluebook, text, dir, answer)
+        def mint!(boot, answer)
           latest = answer.latest
-          edge = answer.verdict.edge
-          Runtime::EdgeCoverage.check_coverage!(registry, bluebook, Runtime::HeldRevision.held_bluebook(latest), edge)
-          old_stores = Mint.new(dir: dir, bluebook: bluebook, edge: edge, latest: latest).run!
-          hash = Runtime::StorageShape.mint_hash(bluebook)
-          ordinal = ledger.append!(
-            ordinal: latest[:ordinal] + 1, text: text, hash: hash, label: hash[0, Runtime::StorageShape::LABEL_LENGTH],
-            projection: Runtime::StorageShape.project(bluebook),
-            edge: edge.is_a?(Translation::ImplicitEdge) ? Translation::ImplicitEdge::RECORD : nil
-          )
+          verdict = answer.verdict
+          edge = verdict.edge
+          bluebook = boot.bluebook
+          Runtime::EdgeCoverage.check_coverage!(boot.registry, bluebook, Runtime::HeldRevision.held_bluebook(latest), edge)
+          old_stores = Mint.new(dir: boot.dir, bluebook: bluebook, edge: edge, latest: latest).run!
+          ordinal = append_era!(boot, latest[:ordinal] + 1, edge)
           old_stores.each(&:remove!)
           ordinal
+        end
+
+        def append_era!(boot, ordinal, edge)
+          hash = Runtime::StorageShape.mint_hash(boot.bluebook)
+          boot.ledger.append!(
+            ordinal: ordinal, text: boot.text, hash: hash, label: hash[0, Runtime::StorageShape::LABEL_LENGTH],
+            projection: Runtime::StorageShape.project(boot.bluebook),
+            edge: edge.is_a?(Translation::ImplicitEdge) ? Translation::ImplicitEdge::RECORD : nil
+          )
         end
 
         def record(registry, bluebook, ledger, ordinal)
@@ -103,7 +112,8 @@ module Hecks
 
         def refuse_uncovered!(bluebook, answer)
           latest = answer.latest
-          why = answer.verdict&.verdict == "refused" ? "#{answer.verdict.edges.size} translation edges lead it, keep one" : nil
+          verdict = answer.verdict
+          why = verdict&.verdict == "refused" ? "#{verdict.edges.size} translation edges lead it, keep one" : nil
           raise Runtime::WiringError,
                 "cannot boot #{bluebook.name}: the shape changed (era #{latest[:ordinal] + 1}) and no translation " \
                 "edge covers it from era #{latest[:ordinal]} (#{answer.held_label}) to #{answer.current_label} — " \

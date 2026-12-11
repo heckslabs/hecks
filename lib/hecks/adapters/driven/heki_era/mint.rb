@@ -38,11 +38,19 @@ module Hecks
           plans = @bluebook.aggregates.filter_map { |aggregate| plan_for(aggregate) }
           audit!(plans)
           archive!(plans)
-          plans.each { |plan| plan.fetch(:target).replace!(plan.fetch(:records), plan.fetch(:lines)) }
-          plans.filter_map { |plan| plan.fetch(:source) unless plan.fetch(:source).path == plan.fetch(:target).path }
+          apply!(plans)
+          renamed_sources(plans)
         end
 
         private
+
+        def apply!(plans)
+          plans.each { |plan| plan.fetch(:target).replace!(plan.fetch(:records), plan.fetch(:lines)) }
+        end
+
+        def renamed_sources(plans)
+          plans.filter_map { |plan| plan.fetch(:source) unless plan.fetch(:source).path == plan.fetch(:target).path }
+        end
 
         def archive_dir = File.join(@dir, "eras", Naming.snake(@bluebook.name), "era-#{@latest[:ordinal]}")
 
@@ -55,11 +63,17 @@ module Hecks
           source = Stores.new(@dir, rules.ancestor_storage_name || aggregate.storage_name)
           return unless source.present?
 
+          plan = { aggregate: aggregate, declared: declared, source: source,
+                   target: Stores.new(@dir, aggregate.storage_name), before: source.head }
+          plan.merge(translated(rules, source))
+        end
+
+        # The records, journal lines and head of a source store, through the edge's rules.
+        def translated(rules, source)
           rekeyed = {}
           records = translated_records(rules, source.snapshot, rekeyed)
-          lines = source.journal.map { |line| translated_line(rules, line, rekeyed) }
-          { aggregate: aggregate, declared: declared, source: source, target: Stores.new(@dir, aggregate.storage_name),
-            before: source.head, records: records, lines: lines, after: translated_head(rules, source.head) }
+          { records: records, lines: source.journal.map { |line| translated_line(rules, line, rekeyed) },
+            after: translated_head(rules, source.head) }
         end
 
         def translated_records(rules, records, rekeyed)
@@ -109,9 +123,13 @@ module Hecks
           aside = "#{archive_dir}.partial"
           FileUtils.rm_rf(aside)
           FileUtils.mkdir_p(aside)
-          plans.flat_map { |plan| plan[:source].files }.uniq.each { |file| FileUtils.cp(file, aside) }
+          copy_into(aside, plans)
           FileUtils.mkdir_p(File.dirname(archive_dir))
           File.rename(aside, archive_dir)
+        end
+
+        def copy_into(dir, plans)
+          plans.flat_map { |plan| plan[:source].files }.uniq.each { |file| FileUtils.cp(file, dir) }
         end
 
         # A mint that died after archiving and before holding its era left some files translated

@@ -61,14 +61,16 @@ module Hecks
         # @param edge [Hash, nil] the implicit edge record when the mint ran on one
         # @return [Integer] `ordinal`
         # @raise [Runtime::WiringError] when `ordinal` is not the next one
-        def append!(ordinal:, text:, hash:, label:, projection:, edge:)
+        def append!(ordinal:, **era)
           held = document.fetch("eras")
           unless ordinal == held.size + 1
             raise Runtime::WiringError, "cannot hold era #{ordinal} of #{@domain}: #{held.size} held"
           end
 
-          held << { "ordinal" => ordinal, "hash" => hash, "label" => label, "held_text" => text,
-                    "held_digest" => Digest::SHA256.hexdigest(text), "projection" => projection, "edge" => edge }
+          text = era.fetch(:text)
+          held << { "ordinal" => ordinal, "hash" => era[:hash], "label" => era[:label], "held_text" => text,
+                    "held_digest" => Digest::SHA256.hexdigest(text), "projection" => era[:projection],
+                    "edge" => era[:edge] }
           write!("domain" => @domain, "eras" => held)
           ordinal
         end
@@ -94,7 +96,7 @@ module Hecks
         def era_from(row)
           { ordinal: row.fetch("ordinal"), hash: row["hash"], label: row["label"], held_text: row.fetch("held_text"),
             held_digest: row["held_digest"], projection: row["projection"],
-            edge: row["edge"] && row["edge"].transform_keys(&:to_sym) }
+            edge: row["edge"]&.transform_keys(&:to_sym) }
         end
 
         def verified(era)

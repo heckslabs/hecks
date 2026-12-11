@@ -464,6 +464,9 @@ RSpec/ExampleLength:
     - "spec/entity_attribute_type_resolution_spec.rb"
     - "spec/rust_conformance_fuzz_spec.rb"
     - "spec/world_binding_settings_spec.rb"
+    # each example carries a whole Heki boot scenario, files and all
+    - "spec/adapters/driven/heki_era_spec.rb"
+    - "spec/adapters/driven/heki_era/boot_spec.rb"
     # each example carries a whole bluebook fragment as its expect_offense source
     - "spec/rubocop/cop/hecks/lifecycle_needs_attribute_spec.rb"
     - "spec/rubocop/cop/hecks/one_terminal_mark_per_lifecycle_spec.rb"
