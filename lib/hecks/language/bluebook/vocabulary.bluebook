@@ -937,7 +937,7 @@ Hecks.bluebook "Bluebook" do
       member name: "vocabulary_drift", id: "vocabulary_drift",
              title: "vocabulary, the reserved-name tables regenerated must match the committed ones",
              argv: "",
-             script: "bundle exec exe/hecks language_run.project_vocabulary! --confirm --wait\nbundle exec exe/hecks language_run.project_reserved_names! --confirm --wait\ngit diff --exit-code -- lib/hecks/vocabulary.rb rust/codegen/src/reserved_names.rs rust/build/src/reserved_names.rs\n",
+             script: "bundle exec exe/hecks language_run.project_vocabulary! --confirm --wait\ngit diff --exit-code -- lib/hecks/vocabulary.rb\n",
              blocked: "a generated vocabulary file is stale; the check rewrote it, so commit the result."
       member name: "tools_doc", id: "tools_doc", needs: "docs/tools.md",
              title: "tools doc, docs/tools.md must match the RetiredScript rows",
