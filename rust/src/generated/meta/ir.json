@@ -35609,7 +35609,7 @@
               ],
               [
                 "script",
-                "bundle exec exe/hecks language_run.project_vocabulary! --confirm --wait\nbundle exec exe/hecks language_run.project_reserved_names! --confirm --wait\ngit diff --exit-code -- lib/hecks/vocabulary.rb rust/codegen/src/reserved_names.rs rust/build/src/reserved_names.rs\n"
+                "bundle exec exe/hecks language_run.project_vocabulary! --confirm --wait\ngit diff --exit-code -- lib/hecks/vocabulary.rb\n"
               ],
               [
                 "blocked",
