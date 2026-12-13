@@ -1,0 +1,173 @@
+Hecks.behaviors "Foldup" do
+  vision "Examples of a Foldup at work on two apps: a communal garden, and the crew's own board."
+
+  loads "foldup.hecksagon", "foldup.bluebook"
+
+  # The communal garden: six beds, a watering rota with swaps, a shed, and "no chemicals".
+
+  test "a Foldup attached to the garden is quiet until something is offered" do
+    tests "Attach", on: "Foldup"
+    input  world: "garden"
+    expect status: "quiet", emits: %w[FoldupAttached]
+  end
+
+  test "the garden greets with one line and offers one command" do
+    tests "Offer", on: "Foldup"
+    setup  "Attach", world: "garden"
+    setup  "Greet",  world: "garden", prompt: "Your turn to water. Beds 3 and 4 have been dry since Tuesday."
+    input  world: "garden", offered: "Rota.Water", words: "I watered"
+    expect status: "offering", emits: %w[OfferMade]
+  end
+
+  test "a greeting carries at most one offer" do
+    tests "Offer", on: "Foldup"
+    setup  "Attach", world: "garden"
+    setup  "Offer",  world: "garden", offered: "Rota.Water", words: "I watered"
+    input  world: "garden", offered: "Harvest.Share", words: "Offer them to the garden"
+    expect refused: "Offer moves it only from"
+  end
+
+  test "taking the offer leaves the greeting quiet again" do
+    tests "Take", on: "Foldup"
+    setup  "Attach", world: "garden"
+    setup  "Offer",  world: "garden", offered: "Rota.Water", words: "I watered"
+    input  world: "garden"
+    expect status: "quiet", emits: %w[OfferTaken]
+  end
+
+  test "an offer nobody made is not taken" do
+    tests "Take", on: "Foldup"
+    setup  "Attach", world: "garden"
+    input  world: "garden"
+    expect refused: "Take moves it only from"
+  end
+
+  test "a view declared in reply to a request is ephemeral" do
+    tests "Declare", on: "View"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    input  key: "who-has-not-watered", foldup: "garden", query: "Gardener.NotWateredThisMonth", shape: "list"
+    expect status: "ephemeral", emits: %w[ViewDeclared]
+  end
+
+  test "a shape outside the short list is refused" do
+    tests "Declare", on: "View"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    input  key: "bed-map", foldup: "garden", query: "Bed.Everything", shape: "map"
+    expect refused: "Shape admits"
+  end
+
+  test "opening a view is recorded each time" do
+    tests "Open", on: "View"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    setup  "Declare", key: "who-has-not-watered", foldup: "garden", query: "Gardener.NotWateredThisMonth", shape: "list"
+    setup  "Open",    key: "who-has-not-watered"
+    input  key: "who-has-not-watered"
+    expect emits: %w[ViewOpened]
+  end
+
+  test "a kept view takes its place" do
+    tests "Keep", on: "View"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    setup  "Declare", key: "beds", foldup: "garden", query: "Bed.Everything", shape: "grid"
+    input  key: "beds", place: 1
+    expect status: "kept", emits: %w[ViewKept]
+  end
+
+  test "a kept view's place never changes" do
+    tests "Keep", on: "View"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    setup  "Declare", key: "beds", foldup: "garden", query: "Bed.Everything", shape: "grid"
+    setup  "Keep",    key: "beds", place: 1
+    input  key: "beds", place: 3
+    expect refused: "Keep moves it only from"
+  end
+
+  test "a view the shapes cannot express is shown, and is not kept" do
+    tests "Keep", on: "View"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    setup  "Declare", key: "bed-plan", foldup: "garden", query: "Bed.Everything", shape: "unmodelled",
+                      lacks: "beds drawn where they sit in the garden"
+    input  key: "bed-plan", place: 2
+    expect refused: "a view that is not yet modelled is not kept"
+  end
+
+  test "a discarded view is not opened" do
+    tests "Open", on: "View"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    setup  "Declare", key: "spare-courgettes", foldup: "garden", query: "Harvest.Spare", shape: "card"
+    setup  "Discard", key: "spare-courgettes"
+    input  key: "spare-courgettes"
+    expect refused: "a discarded view is not opened"
+  end
+
+  test "a callout is raised on the part it concerns, and the app goes on provisionally" do
+    tests "Raise", on: "Callout"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    input  key: "who-picks-shared", foldup: "garden", about: "Bed.Pick",
+           question: "Can anyone pick from a shared bed?", recommended: "Anyone"
+    expect status: "provisional", emits: %w[CalloutRaised]
+  end
+
+  test "confirming a callout keeps the recommended answer" do
+    tests "Confirm", on: "Callout"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    setup  "Raise", key: "who-picks-shared", foldup: "garden", about: "Bed.Pick",
+                    question: "Can anyone pick from a shared bed?", recommended: "Anyone"
+    input  key: "who-picks-shared"
+    expect status: "answered", emits: %w[CalloutConfirmed]
+  end
+
+  test "a person may give another answer, once" do
+    tests "Settle", on: "Callout"
+    setup  "Foldup::Foldup.Attach", world: "garden"
+    setup  "Raise",     key: "who-picks-shared", foldup: "garden", about: "Bed.Pick",
+                        question: "Can anyone pick from a shared bed?", recommended: "Anyone"
+    setup  "AddChoice", key: "who-picks-shared", choice: "Anyone"
+    setup  "AddChoice", key: "who-picks-shared", choice: "Members only"
+    setup  "Settle",    key: "who-picks-shared", answer: "Members only"
+    input  key: "who-picks-shared", answer: "Anyone"
+    expect refused: "Settle moves it only from"
+  end
+
+  # The crew's board: what is stuck and why, and the one action that would move most.
+
+  test "the board offers the one action that would move most" do
+    tests "Offer", on: "Foldup"
+    setup  "Attach", world: "board"
+    setup  "Greet",  world: "board", prompt: "Seven items stop for the same reason: work sent to the wrong checkout."
+    input  world: "board", offered: "Work.Rescope", words: "Give them their areas"
+    expect status: "offering", emits: %w[OfferMade]
+  end
+
+  test "passing on the board's offer runs nothing and leaves it quiet" do
+    tests "Pass", on: "Foldup"
+    setup  "Attach", world: "board"
+    setup  "Offer",  world: "board", offered: "Work.Rescope", words: "Give them their areas"
+    input  world: "board"
+    expect status: "quiet", emits: %w[OfferPassed]
+  end
+
+  test "what is stuck and why is a view of the board, drawn as a list" do
+    tests "Declare", on: "View"
+    setup  "Foldup::Foldup.Attach", world: "board"
+    input  key: "stuck-and-why", foldup: "board", query: "Work.Yielded", shape: "list"
+    expect status: "ephemeral", emits: %w[ViewDeclared]
+  end
+
+  test "a probe asks about a decision whose result is now known" do
+    tests "Pose", on: "Probe"
+    setup  "Foldup::Foldup.Attach", world: "board"
+    input  key: "cap-at-five", foldup: "board", decision: "The cap was set to 5.",
+           question: "Was a cap of 5 the right call?"
+    expect status: "posed", emits: %w[ProbePosed]
+  end
+
+  test "skipping a probe costs nothing" do
+    tests "Skip", on: "Probe"
+    setup  "Foldup::Foldup.Attach", world: "board"
+    setup  "Pose", key: "cap-at-five", foldup: "board", decision: "The cap was set to 5.",
+                   question: "Was a cap of 5 the right call?"
+    input  key: "cap-at-five"
+    expect status: "skipped", emits: %w[ProbeSkipped]
+  end
+end

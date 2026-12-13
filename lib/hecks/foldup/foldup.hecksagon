@@ -1,0 +1,11 @@
+# The Foldup bluebook, bound so it boots standing alone: greetings, views, callouts and probes are
+# held in Memory. No renderer is bound yet; what draws a Foldup is the next step.
+Hecks.hecksagon "Foldup" do
+  attaches "Governance"
+  persisted_by "Memory"
+end
+
+Hecks.hecksagon "Governance" do
+  Governance::RoleAssignment.persisted_by("Memory")
+  Governance::RoleTransition.persisted_by("Memory")
+end
