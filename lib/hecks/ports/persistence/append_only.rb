@@ -158,7 +158,10 @@ module Hecks
         # @return [Persistence::AppendOnly] self, so a factory can build and recover in one
         #   expression
         def recover!
-          if @adapter.respond_to?(:checkpoint) && @adapter.respond_to?(:entries_since)
+          if @adapter.respond_to?(:recover!)
+            # An adapter whose read already replays its journal (Heki) recovers in one pass.
+            @adapter.recover!
+          elsif @adapter.respond_to?(:checkpoint) && @adapter.respond_to?(:entries_since)
             @adapter.entries_since(@adapter.checkpoint).each { |entry| project(entry) }
           else
             entries.each { |entry| project(entry) }

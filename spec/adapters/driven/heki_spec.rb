@@ -90,6 +90,38 @@ RSpec.describe Hecks::Adapters::Heki do
       expect(reopened.find("p1")[:name].to_h).to eq(value: "Recovered")
     end
 
+    describe "#recover! — a fresh boot's one pass over the journal" do
+      def recovered = Hecks::Ports::Persistence::AppendOnly.new(reopened_adapter).recover!
+
+      before { 3.times { |n| adapter.save(instance("p#{n}", name: { value: "Pizza #{n}" })) } }
+
+      it "writes nothing when the snapshot already holds what the journal says" do
+        reopened = reopened_adapter
+        allow(reopened).to receive(:write).and_call_original
+        Hecks::Ports::Persistence::AppendOnly.new(reopened).recover!
+
+        expect(reopened).not_to have_received(:write)
+      end
+
+      it "rebuilds a lost snapshot with one write, however long the journal", :aggregate_failures do
+        FileUtils.rm_f(adapter.path)
+        reopened = reopened_adapter
+        allow(reopened).to receive(:write).and_call_original
+        Hecks::Ports::Persistence::AppendOnly.new(reopened).recover!
+
+        expect(reopened).to have_received(:write).once
+        expect(reopened.all.map(&:id)).to eq(%w[p0 p1 p2])
+      end
+
+      it "keeps the journal, so history is still there", :aggregate_failures do
+        lines = File.readlines("#{adapter.path}.journal").size
+        recovered
+
+        expect(File.readlines("#{adapter.path}.journal").size).to eq(lines)
+        expect(recovered.find("p1")[:name].to_h).to eq(value: "Pizza 1")
+      end
+    end
+
     it "writes one store per aggregate, named for it" do
       adapter.save(instance("p1", name: { value: "Named" }))
 
