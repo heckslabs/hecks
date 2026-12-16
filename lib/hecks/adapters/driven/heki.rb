@@ -115,6 +115,25 @@ module Hecks
         projected
       end
 
+      # Brings the snapshot up to the journal in one pass, for `AppendOnly#recover!`.
+      #
+      # Replaying entry by entry through `project` rereads the whole journal and rewrites the
+      # whole snapshot for every line: a journal of n lines cost n reads and n writes at every
+      # boot. One read already replays every line over the snapshot, so recovery is that read,
+      # and a write only when the snapshot is behind it. The journal is left as it is.
+      #
+      # @return [Adapters::Heki] self
+      # @raise [Malformed] if the snapshot or journal file is corrupt
+      def recover!
+        with_lock do
+          snapshot = read_snapshot
+          current  = replay_journal(snapshot.dup)
+          write(current) unless current == snapshot
+          @store = current
+        end
+        self
+      end
+
       # Journals and projects an instance's state under the file lock.
       #
       # @param instance [Runtime::Instance] the record to persist
